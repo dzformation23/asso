@@ -1,0 +1,295 @@
+{% extends "base.html" %}
+{% block title %}Tableau de Bord - Mutuelle{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+    <div>
+        <h2 class="text-2xl font-bold text-blue-950 dark:text-white">Tableau de Bord & Trésorerie</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-400">Synthèse globale des adhérents, opérations, prestations et événements</p>
+    </div>
+    <div class="flex flex-wrap gap-2.5">
+        <a href="/cotisations" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-sm font-medium inline-flex items-center gap-2 shadow-sm transition">
+            <i class="fa-solid fa-coins"></i> Cotisations
+        </a>
+        <a href="/prestations" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg text-sm font-medium inline-flex items-center gap-2 shadow-sm transition">
+            <i class="fa-solid fa-hand-holding-medical"></i> Prestations
+        </a>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 mb-6">
+    {% set kpis = [
+        ('Solde net en caisse', stats.solde_caisse, 'FCFA', 'fa-wallet', 'emerald', stats.total_entrees_caisse ~ ' entrées'), 
+        ('Cotisations encaissées', stats.total_cotisations, 'FCFA', 'fa-coins', 'indigo', stats.cotisations_mois ~ ' FCFA ce mois'),
+        ('Prestations versées', stats.prestations_versees, 'FCFA', 'fa-hand-holding-medical', 'amber', stats.prestations_attente ~ ' FCFA en attente'),
+        ('Adhérents actifs', stats.membres_actifs, '/' ~ stats.membres_total, 'fa-users', 'blue', stats.nb_cotisations ~ ' versements'),
+        ('Événements', stats.evenements_total, 'total', 'fa-calendar-days', 'violet', stats.evenements_avenir ~ ' à venir')
+    ] %}
+    {% for label, value, suffix, icon, color, detail in kpis %}
+    <div class="bg-white dark:bg-[#1e293b] p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="flex items-center justify-between">
+            <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{{ label }}</p>
+            <span class="w-8 h-8 rounded-lg bg-{{ color }}-100 dark:bg-{{ color }}-500/15 text-{{ color }}-600 dark:text-{{ color }}-400 flex items-center justify-center">
+                <i class="fa-solid {{ icon }} text-sm"></i>
+            </span>
+        </div>
+        <p class="text-2xl font-bold text-slate-900 dark:text-white mt-3">
+            {% if suffix == 'FCFA' %}{{ "{:,.0f}".format(value).replace(",", " ") }}{% else %}{{ value }}{% endif %}
+            <span class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ '' if suffix == 'FCFA' else suffix }}</span>
+        </p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">{{ detail }}</p>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
+    <div class="xl:col-span-2 bg-white dark:bg-[#1e293b] p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="flex justify-between items-start mb-4">
+            <div>
+                <h3 class="text-base font-bold text-slate-900 dark:text-white">Évolution financière sur 12 mois</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Cotisations et prestations versées</p>
+            </div>
+            <span class="text-xs px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">FCFA</span>
+        </div>
+        <div class="h-72"><canvas id="chartEvolutionFinanciere"></canvas></div>
+    </div>
+
+    <div class="bg-white dark:bg-[#1e293b] p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <h3 class="text-base font-bold text-slate-900 dark:text-white">Répartition des cotisations</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Selon le mode de paiement</p>
+        <div class="h-56 mt-3"><canvas id="chartModesPaiement"></canvas></div>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
+    <div class="bg-white dark:bg-[#1e293b] p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <h3 class="text-base font-bold text-slate-900 dark:text-white">Flux de caisse mensuels</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Entrées et sorties</p>
+        <div class="h-64 mt-3"><canvas id="chartFluxCaisse"></canvas></div>
+    </div>
+    <div class="bg-white dark:bg-[#1e293b] p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <h3 class="text-base font-bold text-slate-900 dark:text-white">Croissance des adhérents</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Nombre cumulé d’adhésions</p>
+        <div class="h-64 mt-3"><canvas id="chartAdherents"></canvas></div>
+    </div>
+    <div class="bg-white dark:bg-[#1e293b] p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <h3 class="text-base font-bold text-slate-900 dark:text-white">Situation des membres</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Répartition par statut</p>
+        <div class="h-64 mt-3"><canvas id="chartMembres"></canvas></div>
+    </div>
+</div>
+
+<!-- Dernières opérations -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Dernières cotisations -->
+    <div class="bg-white dark:bg-[#1e293b] rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center">
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Dernières Cotisations</h3>
+            <a href="/cotisations" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">Tout voir</a>
+        </div>
+        <div class="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+            {% for c in dernieres_cotisations %}
+            <div class="px-5 py-3 flex items-center justify-between gap-3">
+                <div>
+                    <div class="font-medium text-slate-900 dark:text-white">{{ c.membre.nom_complet }}</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400 font-mono">{{ c.reference }} • {{ c.periode or '-' }}</div>
+                </div>
+                <div class="text-right">
+                    <div class="font-semibold text-emerald-600 dark:text-emerald-400">+{{ "{:,.0f}".format(c.montant).replace(",", " ") }} F</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400">{{ c.mode_paiement }}</div>
+                </div>
+            </div>
+            {% else %}
+            <p class="p-5 text-center text-slate-500 dark:text-slate-400">Aucune cotisation récente.</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Dernières prestations -->
+    <div class="bg-white dark:bg-[#1e293b] rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center">
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Dernières Prestations</h3>
+            <a href="/prestations" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">Tout voir</a>
+        </div>
+        <div class="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+            {% for p in dernieres_prestations %}
+            <div class="px-5 py-3 flex items-center justify-between gap-3">
+                <div>
+                    <div class="font-medium text-slate-900 dark:text-white">{{ p.membre.nom_complet }}</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400 font-mono">{{ p.reference }} • {{ p.type_evenement }}</div>
+                </div>
+                <div class="text-right">
+                    <div class="font-semibold text-amber-600 dark:text-amber-400">{{ "{:,.0f}".format(p.montant_alloue).replace(",", " ") }} F</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400">{{ p.statut }}</div>
+                </div>
+            </div>
+            {% else %}
+            <p class="p-5 text-center text-slate-500 dark:text-slate-400">Aucune prestation récente.</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+    const chartLabels = {{ evolution_labels | tojson }};
+    const chartCotisations = {{ evolution_cotisations | tojson }};
+    const chartPrestations = {{ evolution_prestations | tojson }};
+    const chartEntrees = {{ evolution_entrees | tojson }};
+    const chartSorties = {{ evolution_sorties | tojson }};
+    const chartMembres = {{ evolution_membres | tojson }};
+    const modesLabels = {{ par_mode | map(attribute=0) | list | tojson }};
+    const modesValues = {{ par_mode | map(attribute=1) | list | tojson }};
+
+    Chart.defaults.font.family = "'Segoe UI', sans-serif";
+    Chart.defaults.color = document.documentElement.classList.contains('dark') ? '#94a3b8' : '#64748b';
+    const gridColor = document.documentElement.classList.contains('dark') ? 'rgba(148,163,184,.12)' : 'rgba(148,163,184,.22)';
+
+    function fcfa(value) {
+        return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(value) + ' FCFA';
+    }
+
+    new Chart(document.getElementById('chartEvolutionFinanciere'), {
+        type: 'line',
+        data: {
+            labels: chartLabels,
+            datasets: [{
+                label: 'Cotisations',
+                data: chartCotisations,
+                borderColor: '#6366f1',
+                backgroundColor: 'rgba(99,102,241,.12)',
+                fill: true,
+                tension: 0.38,
+                pointRadius: 3,
+                pointHoverRadius: 5
+            }, {
+                label: 'Prestations versées',
+                data: chartPrestations,
+                borderColor: '#f59e0b',
+                backgroundColor: 'rgba(245,158,11,.08)',
+                fill: true,
+                tension: 0.38,
+                pointRadius: 3,
+                pointHoverRadius: 5
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: { position: 'bottom' },
+                tooltip: { callbacks: { label: (context) => context.dataset.label + ' : ' + fcfa(context.parsed.y) } }
+            },
+            scales: {
+                x: { grid: { display: false } },
+                y: { beginAtZero: true, grid: { color: gridColor }, ticks: { callback: (value) => fcfa(value) } }
+            }
+        }
+    });
+
+    new Chart(document.getElementById('chartModesPaiement'), {
+        type: 'doughnut',
+        data: {
+            labels: modesLabels,
+            datasets: [{
+                data: modesValues,
+                backgroundColor: ['#10b981', '#6366f1', '#f59e0b', '#ec4899', '#38bdf8', '#8b5cf6'],
+                borderWidth: 3,
+                borderColor: document.documentElement.classList.contains('dark') ? '#1e293b' : '#ffffff'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '68%',
+            plugins: {
+                legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, padding: 12 } },
+                tooltip: { callbacks: { label: (context) => context.label + ' : ' + fcfa(context.parsed) } }
+            }
+        }
+    });
+
+    new Chart(document.getElementById('chartFluxCaisse'), {
+        type: 'bar',
+        data: {
+            labels: chartLabels,
+            datasets: [{
+                label: 'Entrées',
+                data: chartEntrees,
+                backgroundColor: 'rgba(16,185,129,.78)',
+                borderRadius: 5
+            }, {
+                label: 'Sorties',
+                data: chartSorties,
+                backgroundColor: 'rgba(244,63,94,.78)',
+                borderRadius: 5
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'bottom' },
+                tooltip: { callbacks: { label: (context) => context.dataset.label + ' : ' + fcfa(context.parsed.y) } }
+            },
+            scales: {
+                x: { grid: { display: false } },
+                y: { beginAtZero: true, grid: { color: gridColor }, ticks: { callback: (value) => fcfa(value) } }
+            }
+        }
+    });
+
+    new Chart(document.getElementById('chartAdherents'), {
+        type: 'line',
+        data: {
+            labels: chartLabels,
+            datasets: [{
+                label: 'Adhérents cumulés',
+                data: chartMembres,
+                borderColor: '#0ea5e9',
+                backgroundColor: 'rgba(14,165,233,.13)',
+                fill: true,
+                tension: 0.35,
+                pointRadius: 3
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom' } },
+            scales: {
+                x: { grid: { display: false } },
+                y: { beginAtZero: true, grid: { color: gridColor }, ticks: { precision: 0 } }
+            }
+        }
+    });
+
+    new Chart(document.getElementById('chartMembres'), {
+        type: 'bar',
+        data: {
+            labels: ['Actifs', 'Suspendus', 'Radiés / Décédés'],
+            datasets: [{
+                label: 'Membres',
+                data: [
+                    {{ stats.membres_actifs }},
+                    {{ stats.membres_suspendus }},
+                    {{ stats.membres_radies }}
+                ],
+                backgroundColor: ['#10b981', '#f59e0b', '#64748b'],
+                borderRadius: 7,
+                borderSkipped: false
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { display: false } },
+                y: { beginAtZero: true, grid: { color: gridColor }, ticks: { precision: 0 } }
+            }
+        }
+    });
+</script>
+{% endblock %}

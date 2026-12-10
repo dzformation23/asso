@@ -1,0 +1,341 @@
+{% extends "base.html" %}
+{% block title %}Caisse & Trésorerie - MutuellePro{% endblock %}
+
+{% block content %}
+{% set role = (utilisateur.role | lower) if utilisateur is defined and utilisateur and utilisateur.role else '' %}
+
+<div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+    <div>
+        <h2 class="text-2xl font-bold text-blue-950 dark:text-white flex items-center gap-2.5">
+            <i class="fa-solid fa-cash-register text-amber-400"></i> Caisse & Journal de Trésorerie
+        </h2>
+        <p class="text-sm text-slate-600 dark:text-slate-400">
+            Suivi centralisé des entrées (cotisations, adhésions, dons) et des sorties de caisse
+        </p>
+    </div>
+
+    {% if role in ['admin', 'tresorier'] %}
+    <div class="flex flex-wrap items-center gap-2.5">
+        <button type="button" onclick="ouvrirModalMouvement('ENTREE')"
+            class="bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-1 rounded-lg text-sm font-medium inline-flex items-center gap-2 shadow-sm transition">
+            <i class="fa-solid fa-arrow-down"></i> Nouvelle Entrée
+        </button>
+        <button type="button" onclick="ouvrirModalMouvement('SORTIE')"
+            class="bg-rose-600 hover:bg-rose-500 text-white px-2 py-1 rounded-lg text-sm font-medium inline-flex items-center gap-2 shadow-sm transition">
+            <i class="fa-solid fa-arrow-up"></i> Nouvelle Sortie
+        </button>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Cartes KPI globales -->
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+    <div class="bg-white dark:bg-[#1e293b] p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Solde Global en Caisse</p>
+        <p class="text-2xl font-bold mt-1 {% if stats.solde_global >= 0 %}text-emerald-600 dark:text-emerald-400{% else %}text-rose-600 dark:text-rose-400{% endif %}">
+            {{ "{:,.0f}".format(stats.solde_global).replace(",", " ") }} FCFA
+        </p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Toutes opérations confondues</p>
+    </div>
+
+    <div class="bg-white dark:bg-[#1e293b] p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Entrées (Sélection)</p>
+        <p class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">
+            +{{ "{:,.0f}".format(stats.total_entrees_filtrees).replace(",", " ") }} FCFA
+        </p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Global : +{{ "{:,.0f}".format(stats.total_entrees_global).replace(",", " ") }} F</p>
+    </div>
+
+    <div class="bg-white dark:bg-[#1e293b] p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Sorties (Sélection)</p>
+        <p class="text-2xl font-bold text-rose-600 dark:text-rose-400 mt-1">
+            -{{ "{:,.0f}".format(stats.total_sorties_filtrees).replace(",", " ") }} FCFA
+        </p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Global : -{{ "{:,.0f}".format(stats.total_sorties_global).replace(",", " ") }} F</p>
+    </div>
+
+    <div class="bg-white dark:bg-[#1e293b] p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Mouvements Affichés</p>
+        <p class="text-2xl font-bold text-slate-900 dark:text-white mt-1">{{ stats.nb_mouvements }}</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Solde filtre : {{ "{:+,.0f}".format(stats.solde_filtre).replace(",", " ") }} F
+        </p>
+    </div>
+</div>
+
+<!-- Disponibilités par mode de règlement -->
+<div class="bg-white dark:bg-[#1e293b] p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm mb-6">
+    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
+        Disponibilités par canal de règlement
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-sm">
+        {% for mode, solde in stats.soldes_par_mode.items() %}
+        <div class="px-3.5 py-2.5 rounded-lg bg-slate-50 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800">
+            <div class="text-xs text-slate-500 dark:text-slate-400 truncate">{{ mode }}</div>
+            <div class="font-mono font-bold mt-0.5 {% if solde >= 0 %}text-slate-900 dark:text-white{% else %}text-rose-600 dark:text-rose-400{% endif %}">
+                {{ "{:,.0f}".format(solde).replace(",", " ") }} <span class="text-[11px] font-normal text-slate-400">FCFA</span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Filtres & Export -->
+<form method="get" action="/caisse"
+    class="bg-white dark:bg-[#1e293b] p-2 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm mb-6 flex flex-wrap gap-3 items-center">
+    <input type="text" name="q" value="{{ q }}" placeholder="Référence, libellé, catégorie, pièce..."
+        class="flex-1 min-w-[100px] bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-indigo-500">
+
+    <select name="sens"
+        class="bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+        <option value="">Entrées & Sorties</option>
+        <option value="ENTREE" {% if sens == 'ENTREE' %}selected{% endif %}>Entrées uniquement</option>
+        <option value="SORTIE" {% if sens == 'SORTIE' %}selected{% endif %}>Sorties uniquement</option>
+    </select>
+
+    <select name="categorie"
+        class="bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+        <option value="">Toutes catégories</option>
+        {% for cat in categories_entree %}
+        <option value="{{ cat }}" {% if categorie == cat %}selected{% endif %}>{{ cat }}</option>
+        {% endfor %}
+        {% for cat in categories_sortie %}
+        <option value="{{ cat }}" {% if categorie == cat %}selected{% endif %}>{{ cat }}</option>
+        {% endfor %}
+    </select>
+
+    <select name="mode_paiement"
+        class="bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+        <option value="">Tous modes</option>
+        {% for mode in modes_paiement %}
+        <option value="{{ mode }}" {% if mode_paiement == mode %}selected{% endif %}>{{ mode }}</option>
+        {% endfor %}
+    </select>
+
+    <input type="month" name="mois" value="{{ mois }}"
+        class="bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+
+    <button type="submit"
+        class="bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+        <i class="fa-solid fa-magnifying-glass small"></i> Filtrer
+    </button>
+
+    <a href="/caisse/export-csv?q={{ q }}&sens={{ sens }}&categorie={{ categorie }}&mode_paiement={{ mode_paiement }}&mois={{ mois }}"
+        class="bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-1 rounded-lg text-sm font-medium inline-flex items-center gap-2 transition">
+        <i class="fa-solid fa-file-csv small"></i> Export CSV
+    </a>
+
+    {% if q or sens or categorie or mode_paiement or mois %}
+    <a href="/caisse"
+        class="px-2 py-1 rounded-lg text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 transition">
+        Réinitialiser
+    </a>
+    {% endif %}
+</form>
+
+<!-- Tableau des mouvements -->
+<div class="bg-white dark:bg-[#1e293b] rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+            <thead>
+                <tr class="bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800 text-xs uppercase tracking-wider">
+                    <th class="py-2 px-3">Référence</th>
+                    <th class="py-2 px-3">Date</th>
+                    <th class="py-2 px-3">Sens</th>
+                    <th class="py-2 px-3">Catégorie</th>
+                    <th class="py-2 px-3">Libellé</th>
+                    <th class="py-2 px-3">Mode</th>
+                    <th class="py-2 px-3">Montant</th>
+                    <th class="py-2 px-3 text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                {% for m in mouvements %}
+                {% set est_auto = m.cotisation_id or m.prestation_id or m.depense_evenement_id %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                    <td class="py-2 px-3 text-[11px] font-mono text-indigo-600 dark:text-indigo-400 font-semibold whitespace-nowrap">
+                        <div>{{ m.reference }}</div>
+                        {% if m.piece_justificative %}
+                        <div class="text-[11px] font-sans text-slate-500 dark:text-slate-400">{{ m.piece_justificative }}</div>
+                        {% endif %}
+                    </td>
+                    <td class="py-2 px-3 font-mono text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                        {{ m.date_mouvement }}
+                    </td>
+                    <td class="py-2 px-3 text-[11px] whitespace-nowrap">
+                        {% if m.sens == 'ENTREE' %}
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
+                            Entrée
+                        </span>
+                        {% else %}
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400">
+                            Sortie
+                        </span>
+                        {% endif %}
+                    </td>
+                    <td class="py-2 px-3 text-[11px] text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                        {{ m.categorie }}
+                        {% if est_auto %}
+                        <span class="ml-1 text-[8px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">AUTO</span>
+                        {% endif %}
+                    </td>
+                    <td class="py-2 px-1 text-xs text-slate-900 dark:text-white max-w-xs truncate" title="{{ m.libelle }} small">
+                        {{ m.libelle }}
+                    </td>
+                    <td class="py-2 px-3 text-[11px] text-slate-700 dark:text-slate-300 whitespace-nowrap">{{ m.mode_paiement }}</td>
+                    <td class="py-2 px-3 font-mono font-bold whitespace-nowrap {% if m.sens == 'ENTREE' %}text-emerald-600 dark:text-emerald-400{% else %}text-rose-600 dark:text-rose-400{% endif %}">
+                        {% if m.sens == 'ENTREE' %}+{% else %}-{% endif %}{{ "{:,.0f}".format(m.montant).replace(",", " ") }} F
+                    </td>
+                    <td class="py-2 px-3 text-right whitespace-nowrap">
+                        {% if role in ['admin', 'tresorier'] and not est_auto %}
+                        <form method="post" action="/caisse/supprimer/{{ m.id }}" class="inline"
+                            onsubmit="return confirmerSuppressionPro(event, 'Supprimer le mouvement {{ m.reference }} ?', 'Supprimer le mouvement')">
+                            <button type="submit" title="Supprimer"
+                                class="text-rose-600 hover:text-rose-500 dark:text-rose-400 dark:hover:text-rose-300 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                                <i class="fa-solid fa-trash text-xs"></i>
+                            </button>
+                        </form>
+                        {% else %}
+                        <span class="text-xs text-slate-400">—</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="py-8 text-center text-slate-500 dark:text-slate-400">
+                        Aucun mouvement de caisse enregistré.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modale Nouveau Mouvement (Entrée / Sortie) -->
+<div id="modalMouvementCaisse" class="hidden fixed inset-0 bg-slate-950/60 dark:bg-black/70 flex items-center justify-center z-50 p-4">
+    <div class="bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-700 rounded-xl w-full max-w-lg p-6 shadow-xl">
+        <div class="flex justify-between items-center mb-4">
+            <h3 id="titreModalMouvement" class="text-lg font-bold text-slate-900 dark:text-white">Nouveau Mouvement de Caisse</h3>
+            <button type="button" onclick="fermerModalMouvement()" class="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <form method="post" action="/caisse/ajouter" class="space-y-4 text-sm">
+            <input type="hidden" id="mvtSens" name="sens" value="ENTREE">
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Catégorie *</label>
+                    <select id="mvtCategorie" name="categorie" required
+                        class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Mode de paiement *</label>
+                    <select name="mode_paiement"
+                        class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                        {% for mode in modes_paiement %}
+                        <option value="{{ mode }}">{{ mode }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Libellé / Motif *</label>
+                <input type="text" name="libelle" required placeholder="Ex: Don bienfaiteur, Loyer bureau, Achat fournitures..."
+                    class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Montant (FCFA) *</label>
+                    <input type="number" name="montant" step="100" min="100" required placeholder="10000"
+                        class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Date d'opération</label>
+                    <input type="date" name="date_mouvement" value="{{ today }}"
+                        class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Pièce justificative / Réf.</label>
+                    <input type="text" name="piece_justificative" placeholder="Reçu, facture, réf. mobile..."
+                        class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Événement lié (optionnel)</label>
+                    <select name="evenement_id"
+                        class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                        <option value="">-- Aucun --</option>
+                        {% for ev in evenements or [] %}
+                        <option value="{{ ev.id }}">{{ ev.titre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <button type="button" onclick="fermerModalMouvement()"
+                    class="px-4 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-white font-medium">
+                    Annuler
+                </button>
+                <button type="submit" id="btnValiderMouvement"
+                    class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium">
+                    Enregistrer l'entrée
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+const CATEGORIES_ENTREE_JS = {{ categories_entree | tojson }};
+const CATEGORIES_SORTIE_JS = {{ categories_sortie | tojson }};
+
+function ouvrirModalMouvement(sens) {
+    const isEntree = sens === 'ENTREE';
+    document.getElementById('mvtSens').value = sens;
+    document.getElementById('titreModalMouvement').textContent = isEntree
+        ? 'Enregistrer une Entrée en Caisse'
+        : 'Enregistrer une Sortie de Caisse';
+
+    const selectCat = document.getElementById('mvtCategorie');
+    const liste = isEntree ? CATEGORIES_ENTREE_JS : CATEGORIES_SORTIE_JS;
+    selectCat.innerHTML = liste.map(c => `<option value="${c}">${c}</option>`).join('');
+
+    const btn = document.getElementById('btnValiderMouvement');
+    if (isEntree) {
+        btn.textContent = "Enregistrer l'entrée";
+        btn.className = "px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium";
+    } else {
+        btn.textContent = "Enregistrer la sortie";
+        btn.className = "px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-medium";
+    }
+
+    document.getElementById('modalMouvementCaisse').classList.remove('hidden');
+}
+
+function fermerModalMouvement() {
+    document.getElementById('modalMouvementCaisse').classList.add('hidden');
+}
+
+document.getElementById('modalMouvementCaisse').addEventListener('click', function (e) {
+    if (e.target === this) {
+        fermerModalMouvement();
+    }
+});
+
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+        fermerModalMouvement();
+    }
+});
+</script>
+{% endblock %}

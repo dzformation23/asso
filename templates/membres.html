@@ -1,0 +1,456 @@
+{% extends "base.html" %}
+{% block title %}Membres - Mutuelle{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+    <div>
+        <h2 class="text-2xl font-bold text-blue-950 dark:text-white">Répertoire des Membres</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-400">Gestion des adhérents, statuts, contacts et ayants droit</p>
+    </div>
+    <button onclick="document.getElementById('modalAjout').classList.remove('hidden')"
+        class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1 rounded-lg text-sm font-medium flex items-center gap-2 shadow-sm transition">
+        <i class="fa-solid fa-user-plus"></i> Nouvel Adhérent
+    </button>
+</div>
+
+<!-- Cartes KPI -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="bg-white dark:bg-[#1e293b] p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Adhérents</p>
+        <p class="text-2xl font-bold text-slate-900 dark:text-white mt-1">{{ stats.total }}</p>
+    </div>
+    <div class="bg-white dark:bg-[#1e293b] p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Membres Actifs</p>
+        <p class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{{ stats.actifs }}</p>
+    </div>
+    <div class="bg-white dark:bg-[#1e293b] p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Suspendus</p>
+        <p class="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">{{ stats.suspendus }}</p>
+    </div>
+    <div class="bg-white dark:bg-[#1e293b] p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Ayants Droit</p>
+        <p class="text-2xl font-bold text-indigo-600 dark:text-indigo-400 mt-1">{{ stats.ayants_droit if stats.ayants_droit is defined else 0 }}</p>
+    </div>
+</div>
+
+<!-- Filtres & Export -->
+<form method="get" action="/membres" class="bg-white dark:bg-[#1e293b] p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm mb-6 flex flex-wrap gap-3 items-center">
+    <input type="text" name="q" value="{{ q }}" placeholder="Rechercher par matricule, nom, téléphone, WhatsApp, localité, profession..."
+        class="flex-1 min-w-[240px] bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-indigo-500">
+    <select name="statut" class="bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+        <option value="">Tous les statuts</option>
+        <option value="Actif" {% if statut == 'Actif' %}selected{% endif %}>Actif</option>
+        <option value="Suspendu" {% if statut == 'Suspendu' %}selected{% endif %}>Suspendu</option>
+        <option value="Radié" {% if statut == 'Radié' %}selected{% endif %}>Radié</option>
+        <option value="Décédé" {% if statut == 'Décédé' %}selected{% endif %}>Décédé</option>
+    </select>
+    <button type="submit" class="bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white px-3 py-1 rounded-lg text-sm font-medium transition">
+        <i class="fa-solid fa-magnifying-glass"></i> Filtrer
+    </button>
+    <a href="/membres/export-csv?q={{ q }}&statut={{ statut }}"
+        class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1 rounded-lg text-sm font-medium inline-flex items-center gap-2 transition">
+        <i class="fa-solid fa-file-csv"></i> Export CSV
+    </a>
+    {% if q or statut %}
+    <a href="/membres" class="px-2 py-1 rounded-lg text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 transition">
+        Réinitialiser
+    </a>
+    {% endif %}
+</form>
+
+<!-- Tableau isolé -->
+<div class="bg-white dark:bg-[#1e293b] rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+            <thead>
+                <tr class="bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800 text-xs uppercase tracking-wider">
+                    <th class="py-2 px-3">Matricule</th>
+                    <th class="py-2 px-3">Nom & Prénoms</th>
+                    <th class="py-2 px-3">Téléphone</th>
+                    <th class="py-2 px-3">WhatsApp</th>
+                    <th class="py-2 px-3">Localité</th>
+                    <th class="py-2 px-3">Profession</th>
+                    <th class="py-2 px-3">Fonction</th>
+                    <th class="py-2 px-3">Adhésion</th>
+                    <th class="py-2 px-3">Ayants Droit</th>
+                    <th class="py-2 px-3">Statut</th>
+                    <th class="py-2 px-3 text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                {% for m in membres %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                    <td class="py-1 px-2 font-mono text-indigo-600 dark:text-indigo-400 font-semibold whitespace-nowrap">{{ m.matricule }}</td>
+                    <td class="py-1 px-2">
+                        <div class="font-medium text-slate-900 dark:text-white">{{ m.nom_complet }}</div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400">{{ 'Masculin' if m.sexe == 'M' else 'Féminin' }}</div>
+                    </td>
+                    <td class="py-1 px-2 text-slate-800 dark:text-slate-200 font-medium whitespace-nowrap">{{ m.telephone }}</td>
+                    <td class="py-1 px-2 whitespace-nowrap">
+                        {% if m.whatsapp %}
+                        <span class="text-xs text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1">
+                            <i class="fa-brands fa-whatsapp"></i> {{ m.whatsapp }}
+                        </span>
+                        {% else %}
+                        <span class="text-slate-400">-</span>
+                        {% endif %}
+                    </td>
+                    <td class="py-1 px-2 text-slate-700 dark:text-slate-300">{{ m.localite or '-' }}</td>
+                    <td class="py-1 px-2 text-slate-700 dark:text-slate-300">{{ m.profession or '-' }}</td>
+                    <td class="py-1 px-2 text-slate-800 dark:text-slate-200">{{ m.fonction }}</td>
+                    <td class="py-1 px-2 text-slate-600 dark:text-slate-400 font-mono whitespace-nowrap">{{ m.date_adhesion }}</td>
+                    <td class="py-1 px-2 text-slate-800 dark:text-slate-200 font-medium whitespace-nowrap">
+                        <button type="button"
+                            data-id="{{ m.id }}"
+                            data-matricule="{{ m.matricule }}"
+                            data-nom="{{ m.nom_complet }}"
+                            onclick="ouvrirModalAyantsDroit(this)"
+                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 transition">
+                            <i class="fa-solid fa-people-roof text-indigo-500"></i>
+                            <span>{{ m.ayants_droit|length }}</span>
+                        </button>
+                    </td>
+                    <td class="py-1 px-2 text-slate-800 dark:text-slate-200 font-medium whitespace-nowrap">
+                        <span class="px-1 py-0.5 rounded-full text-xs font-semibold
+                            {% if m.statut == 'Actif' %}bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20
+                            {% elif m.statut == 'Suspendu' %}bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20
+                            {% elif m.statut == 'Décédé' %}bg-slate-200 text-slate-800 border border-slate-300 dark:bg-slate-700/60 dark:text-slate-300 dark:border-slate-600
+                            {% else %}bg-rose-10０ text-rose-7００ border border-rose-2００ dark:bg-rose-5００/1０ dark:text-rose-4００ dark:border-rose-5００/2０{% endif %}">
+                            {{ m.statut }}
+                        </span>
+                    </td>
+                    <td class="py-1 px-2 text-right whitespace-nowrap space-x-1.5">
+                        <button type="button"
+                            data-id="{{ m.id }}"
+                            data-matricule="{{ m.matricule }}"
+                            data-nom="{{ m.nom|e }}"
+                            data-prenoms="{{ m.prenoms|e }}"
+                            data-sexe="{{ m.sexe }}"
+                            data-telephone="{{ m.telephone|e }}"
+                            data-whatsapp="{{ (m.whatsapp or '')|e }}"
+                            data-localite="{{ (m.localite or '')|e }}"
+                            data-profession="{{ (m.profession or '')|e }}"
+                            data-fonction="{{ (m.fonction or 'Membre simple')|e }}"
+                            data-statut="{{ m.statut }}"
+                            data-date-adhesion="{{ m.date_adhesion.isoformat() if m.date_adhesion else '' }}"
+                            data-notes="{{ (m.notes or '')|e }}"
+                            onclick="ouvrirModalModifier(this)"
+                            class="text-amber-600 hover:text-amber-500 dark:text-amber-400 dark:hover:text-amber-300 p-0.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Modifier le membre">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+                        <a href="/cotisations?q={{ m.matricule }}" class="text-emerald-600 hover:text-emerald-500 dark:text-emerald-400 dark:hover:text-emerald-300 p-0.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Voir cotisations">
+                            <i class="fa-solid fa-coins"></i>
+                        </a>
+                        {% if m.peut_etre_supprime %}
+                        <form method="post" action="/membres/supprimer/{{ m.id }}" class="inline"
+                            onsubmit="return confirmerSuppressionPro(event, 'Voulez-vous vraiment supprimer le membre {{ m.nom_complet | replace("'", "\\'") }} ({{ m.matricule }}) ? Cette action est irréversible.', 'Supprimer le membre')">
+                            <button type="submit" class="text-rose-600 hover:text-rose-500 dark:text-rose-400 dark:hover:text-rose-300 p-0.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Supprimer">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="11" class="py-8 text-center text-slate-500 dark:text-slate-400">Aucun membre enregistré pour le moment.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modale Nouvel Adhérent -->
+<div id="modalAjout" class="hidden fixed inset-0 bg-slate-950/60 dark:bg-black/70 flex items-center justify-center z-50 p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-700 rounded-xl w-full max-w-xl p-6 shadow-xl my-8">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white">Nouvel Adhérent</h3>
+            <button onclick="document.getElementById('modalAjout').classList.add('hidden')" class="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <form method="post" action="/membres/ajouter" class="space-y-4 text-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Nom *</label>
+                    <input type="text" name="nom" required class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Prénoms *</label>
+                    <input type="text" name="prenoms" required class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Sexe *</label>
+                    <select name="sexe" class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                        <option value="M">Masculin</option>
+                        <option value="F">Féminin</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Téléphone *</label>
+                    <input type="text" name="telephone" required placeholder="0700000000" class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">WhatsApp</label>
+                    <input type="text" name="whatsapp" placeholder="0500000000" class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Localité / Quartier</label>
+                    <input type="text" name="localite" class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Profession</label>
+                    <input type="text" name="profession" placeholder="Ex: Commerçant, Enseignant..." class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Fonction au bureau</label>
+                    <input type="text" name="fonction" value="Membre simple" class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Statut</label>
+                    <select name="statut" class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                        <option value="Actif" selected>Actif</option>
+                        <option value="Suspendu">Suspendu</option>
+                        <option value="Radié">Radié</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Date d'adhésion</label>
+                    <input type="date" name="date_adhesion" value="{{ today }}" class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Notes / Observations</label>
+                <textarea name="notes" rows="2" placeholder="Informations complémentaires..." class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white"></textarea>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <button type="button" onclick="document.getElementById('modalAjout').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-white font-medium">Annuler</button>
+                <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-medium">Enregistrer</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modale Modifier Adhérent -->
+<div id="modalModifier" class="hidden fixed inset-0 bg-slate-950/60 dark:bg-black/70 flex items-center justify-center z-50 p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-700 rounded-xl w-full max-w-xl p-6 shadow-xl my-8">
+        <div class="flex justify-between items-center mb-4">
+            <div>
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white">Modifier l'Adhérent</h3>
+                <p id="modMatriculeInfo" class="text-xs font-mono text-indigo-600 dark:text-indigo-400"></p>
+            </div>
+            <button onclick="document.getElementById('modalModifier').classList.add('hidden')" class="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <form id="formModifierMembre" method="post" action="" class="space-y-4 text-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Nom *</label>
+                    <input type="text" id="modNom" name="nom" required class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Prénoms *</label>
+                    <input type="text" id="modPrenoms" name="prenoms" required class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Sexe *</label>
+                    <select id="modSexe" name="sexe" class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                        <option value="M">Masculin</option>
+                        <option value="F">Féminin</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Téléphone *</label>
+                    <input type="text" id="modTelephone" name="telephone" required class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">WhatsApp</label>
+                    <input type="text" id="modWhatsapp" name="whatsapp" class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Localité / Quartier</label>
+                    <input type="text" id="modLocalite" name="localite" class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Profession</label>
+                    <input type="text" id="modProfession" name="profession" class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Fonction au bureau</label>
+                    <input type="text" id="modFonction" name="fonction" class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Statut</label>
+                    <select id="modStatut" name="statut" class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                        <option value="Actif">Actif</option>
+                        <option value="Suspendu">Suspendu</option>
+                        <option value="Radié">Radié</option>
+                        <option value="Décédé">Décédé</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Date d'adhésion</label>
+                    <input type="date" id="modDateAdhesion" name="date_adhesion" class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Notes / Observations</label>
+                <textarea id="modNotes" name="notes" rows="2" class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white"></textarea>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <button type="button" onclick="document.getElementById('modalModifier').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-white font-medium">Annuler</button>
+                <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-medium">Mettre à jour</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modale Gestion des Ayants Droit -->
+<div id="modalAyantsDroit" class="hidden fixed inset-0 bg-slate-950/60 dark:bg-black/70 flex items-center justify-center z-50 p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-700 rounded-xl w-full max-w-xl p-6 shadow-xl my-8">
+        <div class="flex justify-between items-center mb-4">
+            <div>
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white">Ayants Droit</h3>
+                <p id="adMembreInfo" class="text-xs text-slate-500 dark:text-slate-400 font-mono"></p>
+            </div>
+            <button type="button" onclick="document.getElementById('modalAyantsDroit').classList.add('hidden')"
+                class="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div id="adListeContainer" class="mb-5 max-h-48 overflow-y-auto border border-slate-200 dark:border-slate-800 rounded-lg divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+            <p class="p-3 text-center text-slate-500 dark:text-slate-400">Chargement...</p>
+        </div>
+
+        <form id="formAjoutAyantDroit" method="post" action="" class="space-y-3 text-sm border-t border-slate-200 dark:border-slate-800 pt-4">
+            <p class="font-semibold text-slate-800 dark:text-slate-200">Ajouter un ayant droit</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Nom complet *</label>
+                    <input type="text" name="nom_complet" required placeholder="Ex: Konan Aya"
+                        class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Lien de parenté *</label>
+                    <select name="lien_parente" required
+                        class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                        <option value="Conjoint(e)">Conjoint(e)</option>
+                        <option value="Enfant">Enfant</option>
+                        <option value="Père/Mère">Père/Mère</option>
+                    </select>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Date de naissance</label>
+                    <input type="date" name="date_naissance"
+                        class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Téléphone</label>
+                    <input type="text" name="telephone" placeholder="0700000000"
+                        class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="document.getElementById('modalAyantsDroit').classList.add('hidden')"
+                    class="px-4 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-white font-medium">Fermer</button>
+                <button type="submit"
+                    class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-medium">Ajouter</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function ouvrirModalModifier(btn) {
+    const d = btn.dataset;
+    document.getElementById('modMatriculeInfo').textContent = d.matricule;
+    document.getElementById('formModifierMembre').action = `/membres/modifier/${d.id}`;
+    document.getElementById('modNom').value = d.nom || '';
+    document.getElementById('modPrenoms').value = d.prenoms || '';
+    document.getElementById('modSexe').value = d.sexe || 'M';
+    document.getElementById('modTelephone').value = d.telephone || '';
+    document.getElementById('modWhatsapp').value = d.whatsapp || '';
+    document.getElementById('modLocalite').value = d.localite || '';
+    document.getElementById('modProfession').value = d.profession || '';
+    document.getElementById('modFonction').value = d.fonction || 'Membre simple';
+    document.getElementById('modStatut').value = d.statut || 'Actif';
+    document.getElementById('modDateAdhesion').value = d.dateAdhesion || '';
+    document.getElementById('modNotes').value = d.notes || '';
+    document.getElementById('modalModifier').classList.remove('hidden');
+}
+
+async function ouvrirModalAyantsDroit(btn) {
+    const membreId = btn.dataset.id;
+    const matricule = btn.dataset.matricule;
+    const nomComplet = btn.dataset.nom;
+
+    const modal = document.getElementById('modalAyantsDroit');
+    const info = document.getElementById('adMembreInfo');
+    const form = document.getElementById('formAjoutAyantDroit');
+    const container = document.getElementById('adListeContainer');
+
+    info.textContent = `${matricule} — ${nomComplet}`;
+    form.action = `/membres/${membreId}/ayants-droit/ajouter`;
+    container.innerHTML = '<p class="p-3 text-center text-slate-500 dark:text-slate-400">Chargement...</p>';
+    modal.classList.remove('hidden');
+
+    try {
+        const res = await fetch(`/membres/${membreId}/ayants-droit`);
+        if (!res.ok) throw new Error('Erreur réseau');
+        const data = await res.json();
+
+        if (!data.ayants_droit || data.ayants_droit.length === 0) {
+            container.innerHTML = '<p class="p-3 text-center text-slate-500 dark:text-slate-400">Aucun ayant droit enregistré.</p>';
+            return;
+        }
+
+        container.innerHTML = data.ayants_droit.map(ad => `
+            <div class="p-3 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                <div>
+                    <div class="font-medium text-slate-900 dark:text-white">${ad.nom_complet}</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400">
+                        <span class="font-semibold text-indigo-600 dark:text-indigo-400">${ad.lien_parente}</span>
+                        ${ad.date_naissance ? ` • Né(e) le ${ad.date_naissance}` : ''}
+                        ${ad.telephone ? ` • ${ad.telephone}` : ''}
+                    </div>
+                </div>
+                <form method="post" action="/membres/ayants-droit/supprimer/${ad.id}" onsubmit="return confirm('Supprimer cet ayant droit ?')">
+                    <button type="submit" class="text-rose-600 hover:text-rose-500 dark:text-rose-400 p-1" title="Supprimer">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </form>
+            </div>
+        `).join('');
+    } catch (e) {
+        container.innerHTML = '<p class="p-3 text-center text-rose-600 dark:text-rose-400">Impossible de charger la liste.</p>';
+    }
+}
+</script>
+{% endblock %}

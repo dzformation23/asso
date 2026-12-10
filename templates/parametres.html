@@ -1,0 +1,696 @@
+{% extends "base.html" %}
+{% block title %}Paramètres & Administration - Mutuelle{% endblock %}
+
+{% block content %}
+<!-- En-tête de page -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+    <div>
+        <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-1">
+            <i class="fa-solid fa-sliders"></i>
+            <span>Administration Système</span>
+        </div>
+        <h2 class="text-2xl font-bold text-blue-950 dark:text-white">Paramètres & Accès</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-400">
+            Configurez vos passerelles d'encaissement en ligne, gérez les comptes du bureau et auditez les actions.
+        </p>
+    </div>
+
+    <!-- Bouton affiché uniquement sur l'onglet Utilisateurs & Rôles -->
+    <div id="header-action-utilisateurs" class="hidden flex items-center gap-2.5">
+        <button type="button" onclick="ouvrirModalAjoutUtilisateur()"
+            class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 shadow-sm transition">
+            <i class="fa-solid fa-user-plus"></i>
+            <span>Nouvel Utilisateur</span>
+        </button>
+    </div>
+</div>
+
+<!-- Notifications & Alertes -->
+{% if succes %}
+<div class="mb-6 flex items-center gap-3 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 px-4 py-3.5 rounded-xl text-sm shadow-sm">
+    <i class="fa-solid fa-circle-check text-emerald-600 dark:text-emerald-400 text-base"></i>
+    <span>
+        {% if succes == 'ajoute' %}Utilisateur créé avec succès.
+        {% elif succes == 'modifie' %}Informations de l'utilisateur mises à jour.
+        {% elif succes == 'paiement_modifie' %}Paramètres de paiement (CinetPay & Wave Business) enregistrés et actifs immédiatement.
+        {% else %}Opération effectuée avec succès.{% endif %}
+    </span>
+</div>
+{% endif %}
+
+{% if erreur %}
+<div class="mb-6 flex items-center gap-3 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-300 px-4 py-3.5 rounded-xl text-sm shadow-sm">
+    <i class="fa-solid fa-triangle-exclamation text-rose-600 dark:text-rose-400 text-base"></i>
+    <span>
+        {% if erreur == 'doublon' %}Cet identifiant est déjà utilisé par un autre compte.
+        {% elif erreur == 'mdp' %}Le mot de passe doit contenir au moins 6 caractères.
+        {% elif erreur == 'auto_desactivation' %}Vous ne pouvez pas désactiver votre propre compte administrateur.
+        {% elif erreur == 'url_wave' %}Le lien marchand Wave Business doit commencer par https://
+        {% elif erreur == 'champs' %}Veuillez renseigner tous les champs obligatoires.
+        {% else %}Une erreur est survenue.{% endif %}
+    </span>
+</div>
+{% endif %}
+
+<!-- Barre d'onglets -->
+<div class="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 mb-6 overflow-x-auto">
+    <button type="button" id="tab-btn-paiement" onclick="switchTab('paiement')"
+        class="tab-btn px-4 py-3 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600 dark:text-indigo-400 flex items-center gap-2 whitespace-nowrap transition">
+        <i class="fa-solid fa-wallet"></i>
+        <span>Paiements en Ligne (CinetPay & Wave)</span>
+        {% if config_paiement and ((config_paiement.cinetpay_api_key and config_paiement.cinetpay_site_id) or config_paiement.wave_business_url) %}
+        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+        {% endif %}
+    </button>
+
+    <button type="button" id="tab-btn-utilisateurs" onclick="switchTab('utilisateurs')"
+        class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 flex items-center gap-2 whitespace-nowrap transition">
+        <i class="fa-solid fa-users-gear"></i>
+        <span>Utilisateurs & Rôles</span>
+        <span class="px-2 py-0.5 text-xs rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono">
+            {{ utilisateurs|length }}
+        </span>
+    </button>
+
+    <button type="button" id="tab-btn-historique" onclick="switchTab('historique')"
+        class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 flex items-center gap-2 whitespace-nowrap transition">
+        <i class="fa-solid fa-clock-rotate-left"></i>
+        <span>Historique des Actions</span>
+        <span class="px-2 py-0.5 text-xs rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono">
+            {{ historique_actions|length }}
+        </span>
+    </button>
+</div>
+
+<!-- ========================================================= -->
+<!-- ONGLET 1 : PASSERELLES DE PAIEMENT EN LIGNE               -->
+<!-- ========================================================= -->
+<div id="tab-panel-paiement" class="tab-panel space-y-6">
+    <form method="post" action="/parametres/paiement" class="space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+            <!-- CARTE CINETPAY -->
+            <div class="bg-white dark:bg-[#1e293b] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between overflow-hidden">
+                <div>
+                    <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-lg">
+                                <i class="fa-solid fa-shield-halved"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-base font-bold text-slate-900 dark:text-white">API CinetPay</h3>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">Mobile Money & Cartes bancaires</p>
+                            </div>
+                        </div>
+
+                        {% if config_paiement and config_paiement.cinetpay_api_key and config_paiement.cinetpay_site_id %}
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Configuré
+                        </span>
+                        {% else %}
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">
+                            Incomplet
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    <div class="p-5 space-y-4 text-sm">
+                        <div>
+                            <label for="cinetpay_api_key" class="block text-xs uppercase tracking-wider font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+                                Clé API (API_KEY)
+                            </label>
+                            <div class="relative">
+                                <input type="password" id="cinetpay_api_key" name="cinetpay_api_key"
+                                    value="{{ config_paiement.cinetpay_api_key if config_paiement else '' }}"
+                                    placeholder="Ex: 12912847765bc0db748fdd44.40081707"
+                                    class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-xl pl-3.5 pr-10 py-2.5 font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition">
+                                <button type="button" onclick="toggleApiKey()"
+                                    class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-700 dark:hover:text-white transition"
+                                    title="Afficher ou masquer la clé">
+                                    <i id="iconApiKey" class="fa-regular fa-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="cinetpay_site_id" class="block text-xs uppercase tracking-wider font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+                                Identifiant du Site (SITE_ID)
+                            </label>
+                            <input type="text" id="cinetpay_site_id" name="cinetpay_site_id"
+                                value="{{ config_paiement.cinetpay_site_id if config_paiement else '' }}"
+                                placeholder="Ex: 5871234"
+                                class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="px-5 py-3 bg-slate-50/70 dark:bg-slate-900/40 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                    <i class="fa-solid fa-circle-info text-indigo-500"></i>
+                    <span>Disponible dans votre Back-Office CinetPay → Intégration.</span>
+                </div>
+            </div>
+
+            <!-- CARTE WAVE BUSINESS -->
+            <div class="bg-white dark:bg-[#1e293b] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between overflow-hidden">
+                <div>
+                    <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-600 dark:text-sky-400 flex items-center justify-center text-lg">
+                                <i class="fa-solid fa-mobile-screen-button"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-base font-bold text-slate-900 dark:text-white">Wave Business</h3>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">Lien de paiement marchand direct</p>
+                            </div>
+                        </div>
+
+                        {% if config_paiement and config_paiement.wave_business_url %}
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400">
+                            <span class="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse"></span> Actif
+                        </span>
+                        {% else %}
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                            Non défini
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    <div class="p-5 space-y-4 text-sm">
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label for="wave_business_url" class="block text-xs uppercase tracking-wider font-semibold text-slate-600 dark:text-slate-400">
+                                    URL Marchand Wave
+                                </label>
+                                <button type="button" onclick="testerLienWave()"
+                                    class="text-xs font-medium text-sky-600 hover:text-sky-500 dark:text-sky-400 flex items-center gap-1">
+                                    <span>Tester le lien</span>
+                                    <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                                </button>
+                            </div>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-sky-500">
+                                    <i class="fa-solid fa-link text-xs"></i>
+                                </div>
+                                <input type="url" id="wave_business_url" name="wave_business_url"
+                                    value="{{ config_paiement.wave_business_url if config_paiement else '' }}"
+                                    placeholder="https://pay.wave.com/m/M_ci_..."
+                                    class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-xl pl-9 pr-3.5 py-2.5 font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 transition">
+                            </div>
+                        </div>
+
+                        <div class="p-3 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200/70 dark:border-sky-800/50 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                            Les adhérents cliquant sur le bouton de paiement Wave seront redirigés directement vers cette page d'encaissement officielle.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="px-5 py-3 bg-slate-50/70 dark:bg-slate-900/40 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                    <i class="fa-solid fa-circle-info text-sky-500"></i>
+                    <span>Générez votre lien depuis l'application mobile Wave Business.</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Barre de validation -->
+        <div class="bg-white dark:bg-[#1e293b] rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-2.5 text-xs text-slate-600 dark:text-slate-400">
+                <i class="fa-solid fa-bolt text-amber-500"></i>
+                <span>Prise d'effet immédiate sur toute l'application après enregistrement (aucun redémarrage requis).</span>
+            </div>
+            <button type="submit"
+                class="bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 shadow-sm transition whitespace-nowrap">
+                <i class="fa-solid fa-floppy-disk"></i>
+                <span>Enregistrer et appliquer</span>
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- ========================================================= -->
+<!-- ONGLET 2 : UTILISATEURS & RÔLES                           -->
+<!-- ========================================================= -->
+<div id="tab-panel-utilisateurs" class="tab-panel hidden space-y-6">
+    <!-- Cartes explicatives des rôles -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+        <div class="bg-white dark:bg-[#1e293b] p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between mb-1.5">
+                <span class="font-mono font-bold text-indigo-600 dark:text-indigo-400 uppercase text-xs">admin</span>
+                <i class="fa-solid fa-crown text-indigo-400 text-xs"></i>
+            </div>
+            <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Accès complet, gestion des utilisateurs et paramètres système.</p>
+        </div>
+        <div class="bg-white dark:bg-[#1e293b] p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between mb-1.5">
+                <span class="font-mono font-bold text-emerald-600 dark:text-emerald-400 uppercase text-xs">tresorier</span>
+                <i class="fa-solid fa-coins text-emerald-400 text-xs"></i>
+            </div>
+            <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Encaissement des cotisations, reçus et gestion des prestations.</p>
+        </div>
+        <div class="bg-white dark:bg-[#1e293b] p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between mb-1.5">
+                <span class="font-mono font-bold text-amber-600 dark:text-amber-400 uppercase text-xs">secretaire</span>
+                <i class="fa-solid fa-folder-open text-amber-400 text-xs"></i>
+            </div>
+            <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Gestion des adhérents, statuts et ayants droit.</p>
+        </div>
+        <div class="bg-white dark:bg-[#1e293b] p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between mb-1.5">
+                <span class="font-mono font-bold text-slate-700 dark:text-slate-300 uppercase text-xs">lecteur</span>
+                <i class="fa-solid fa-eye text-slate-400 text-xs"></i>
+            </div>
+            <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Consultation de la trésorerie, des listes et exports.</p>
+        </div>
+    </div>
+
+    <!-- Tableau des utilisateurs -->
+    <div class="bg-white dark:bg-[#1e293b] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900 dark:text-white">Comptes enregistrés ({{ utilisateurs|length }})</h3>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                    <tr class="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800 text-xs uppercase tracking-wider">
+                        <th class="py-2 px-3">Nom complet</th>
+                        <th class="py-2 px-3">Identifiant</th>
+                        <th class="py-2 px-3">Rôle</th>
+                        <th class="py-2 px-3">État</th>
+                        <th class="py-2 px-3 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                    {% for u in utilisateurs %}
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                        <td class="py-2.5 px-4 font-medium text-slate-900 dark:text-white">{{ u.nom_complet }}</td>
+                        <td class="py-2.5 px-4 font-mono text-xs text-slate-700 dark:text-slate-300">{{ u.identifiant }}</td>
+                        <td class="py-2.5 px-4">
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-indigo-100 text-indigo-700 border border-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-400 dark:border-indigo-500/20">
+                                {{ u.role }}
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-4">
+                            {% if u.actif %}
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Actif
+                            </span>
+                            {% else %}
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-700 border border-rose-200 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/20">
+                                <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Inactif
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="py-2.5 px-4 text-right whitespace-nowrap">
+                            <button type="button"
+                                data-id="{{ u.id }}"
+                                data-nom="{{ u.nom_complet|e }}"
+                                data-identifiant="{{ u.identifiant|e }}"
+                                data-role="{{ u.role }}"
+                                data-actif="{{ '1' if u.actif else '0' }}"
+                                onclick="ouvrirModalModifierUtilisateur(this)"
+                                class="text-amber-600 hover:text-amber-500 dark:text-amber-400 dark:hover:text-amber-300 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                                title="Modifier cet utilisateur">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- ONGLET 3 : HISTORIQUE DES ACTIONS (JOURNAL D'AUDIT)       -->
+<!-- ========================================================= -->
+<div id="tab-panel-historique" class="tab-panel hidden space-y-5">
+    <!-- Barre de filtres -->
+    <div class="bg-white dark:bg-[#1e293b] rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+        <form method="get" action="/parametres" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end text-sm">
+            <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                    Utilisateur
+                </label>
+                <select name="filtre_user"
+                    class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white">
+                    <option value="">Tous les utilisateurs</option>
+                    {% for u in utilisateurs %}
+                    <option value="{{ u.id }}" {% if filtre_user == (u.id|string) %}selected{% endif %}>
+                        {{ u.nom_complet }} ({{ u.role }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                    Module
+                </label>
+                <select name="filtre_module"
+                    class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white">
+                    <option value="">Tous les modules</option>
+                    {% for m in modules_disponibles %}
+                    <option value="{{ m }}" {% if filtre_module == m %}selected{% endif %}>{{ m }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                    Recherche rapide
+                </label>
+                <input type="text" id="rechercheHistorique" onkeyup="filtrerTableauHistorique()"
+                    placeholder="Mot-clé, action, détail..."
+                    class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white">
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button type="submit"
+                    class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-filter"></i> Filtrer
+                </button>
+                {% if filtre_user or filtre_module %}
+                <a href="/parametres?tab=historique"
+                    class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-medium"
+                    title="Réinitialiser les filtres">
+                    <i class="fa-solid fa-rotate-left"></i>
+                </a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+
+    <!-- Tableau journal des actions -->
+    <div class="bg-white dark:bg-[#1e293b] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-shield-cat text-indigo-500"></i>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">
+                    Journal d'activité ({{ historique_actions|length }} dernières opérations)
+                </h3>
+            </div>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400">Traçabilité automatique en temps réel</span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table id="tableHistorique" class="w-full text-left border-collapse text-sm">
+                <thead>
+                    <tr class="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800 text-xs uppercase tracking-wider">
+                        <th class="py-2 px-3 whitespace-nowrap">Date & Heure</th>
+                        <th class="py-2 px-3">Utilisateur</th>
+                        <th class="py-2 px-3">Module</th>
+                        <th class="py-2 px-3">Action</th>
+                        <th class="py-2 px-3">Description détaillée</th>
+                        <th class="py-2 px-3 text-right">IP</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                    {% for log in historique_actions %}
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                        <td class="py-2.5 px-4 font-mono text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            {{ log.date_action.strftime('%d/%m/%Y %H:%M') }}
+                        </td>
+                        <td class="py-2.5 px-4 whitespace-nowrap">
+                            <div class="font-semibold text-slate-900 dark:text-white text-xs">{{ log.utilisateur_nom }}</div>
+                            <span class="text-[10px] font-mono uppercase text-indigo-600 dark:text-indigo-400">{{ log.utilisateur_role }}</span>
+                        </td>
+                        <td class="py-2.5 px-4 whitespace-nowrap">
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                {{ log.module }}
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-4 whitespace-nowrap">
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold
+                                {% if 'Suppression' in log.action or 'Annulation' in log.action %}
+                                    bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400
+                                {% elif 'Création' in log.action or 'Encaissement' in log.action %}
+                                    bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400
+                                {% else %}
+                                    bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400
+                                {% endif %}">
+                                {{ log.action }}
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-4 text-xs text-slate-700 dark:text-slate-300">
+                            {{ log.details }}
+                        </td>
+                        <td class="py-2.5 px-4 text-right font-mono text-[11px] text-slate-400 whitespace-nowrap">
+                            {{ log.adresse_ip or '—' }}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="py-10 px-4 text-center text-sm text-slate-500 dark:text-slate-400">
+                            <i class="fa-regular fa-folder-open text-2xl mb-2 block opacity-50"></i>
+                            Aucune action enregistrée pour le moment.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- MODALE : CRÉATION UTILISATEUR                             -->
+<!-- ========================================================= -->
+<div id="modalAjoutUtilisateur" class="hidden fixed inset-0 bg-slate-950/60 dark:bg-black/75 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+    <div class="bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-700 rounded-2xl w-full max-w-md p-6 shadow-2xl">
+        <div class="flex justify-between items-center pb-3 mb-4 border-b border-slate-100 dark:border-slate-800">
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white">Créer un Utilisateur</h3>
+            <button type="button" onclick="fermerModalAjoutUtilisateur()"
+                class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <form id="formAjoutUtilisateur" method="post" action="/parametres/utilisateurs/ajouter" class="space-y-4 text-sm">
+            <div>
+                <label for="selectMembreAjout" class="block text-slate-700 dark:text-slate-300 font-medium mb-1">
+                    Nom complet (Liste des membres) *
+                </label>
+                <select id="selectMembreAjout" name="membre_id" required onchange="synchroniserMembreUtilisateur(this)"
+                    class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                    <option value="">-- Choisir un membre --</option>
+                    {% for m in membres %}
+                    {% set nom_membre = m.nom_complet if m.nom_complet is defined and m.nom_complet else ((m.nom or '') ~ ' ' ~ (m.prenoms or ''))|trim %}
+                    <option value="{{ m.id }}"
+                        data-nom="{{ nom_membre|e }}"
+                        data-identifiant="{{ (m.email or m.telephone or '')|e }}">
+                        {{ nom_membre }}{% if m.matricule is defined and m.matricule %} ({{ m.matricule }}){% endif %}
+                    </option>
+                    {% endfor %}
+                </select>
+                <input type="hidden" id="hiddenNomCompletAjout" name="nom_complet" required>
+            </div>
+
+            <div>
+                <label for="inputIdentifiantAjout" class="block text-slate-700 dark:text-slate-300 font-medium mb-1">
+                    Identifiant (email ou login) *
+                </label>
+                <input type="text" id="inputIdentifiantAjout" name="identifiant" required
+                    oninput="this.dataset.manuel = '1'"
+                    placeholder="ex: tresorier@mutuelle.ci"
+                    class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white">
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Rôle *</label>
+                    <select name="role" class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white">
+                        {% for r in roles %}
+                        <option value="{{ r }}">{{ r }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Mot de passe *</label>
+                    <input type="password" name="mot_de_passe" required minlength="6" placeholder="Min. 6 caractères"
+                        class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white">
+                </div>
+            </div>
+
+            <label class="inline-flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer pt-1">
+                <input type="checkbox" name="actif" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                <span>Compte actif immédiatement</span>
+            </label>
+
+            <div class="flex justify-end gap-2 pt-4 border-t border-slate-200 dark:border-slate-800">
+                <button type="button" onclick="fermerModalAjoutUtilisateur()"
+                    class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-white font-medium">Annuler</button>
+                <button type="submit"
+                    class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold">Créer le compte</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- MODALE : MODIFICATION UTILISATEUR                         -->
+<!-- ========================================================= -->
+<div id="modalModifierUtilisateur" class="hidden fixed inset-0 bg-slate-950/60 dark:bg-black/75 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+    <div class="bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-700 rounded-2xl w-full max-w-md p-6 shadow-2xl">
+        <div class="flex justify-between items-center pb-3 mb-4 border-b border-slate-100 dark:border-slate-800">
+            <div>
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white">Modifier l'Utilisateur</h3>
+                <p id="modUserIdentifiant" class="text-xs font-mono text-indigo-600 dark:text-indigo-400"></p>
+            </div>
+            <button type="button" onclick="document.getElementById('modalModifierUtilisateur').classList.add('hidden')"
+                class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <form id="formModifierUtilisateur" method="post" action="" class="space-y-4 text-sm">
+            <div>
+                <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Nom complet *</label>
+                <input type="text" id="modUserNom" name="nom_complet" required
+                    class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white">
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Rôle *</label>
+                    <select id="modUserRole" name="role"
+                        class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white">
+                        {% for r in roles %}
+                        <option value="{{ r }}">{{ r }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">État</label>
+                    <select id="modUserActif" name="statut_actif"
+                        class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white">
+                        <option value="1">Actif</option>
+                        <option value="0">Inactif</option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Nouveau mot de passe (optionnel)</label>
+                <input type="password" name="nouveau_mot_de_passe" minlength="6" placeholder="Laisser vide pour conserver l'actuel"
+                    class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white">
+            </div>
+
+            <div class="flex justify-end gap-2 pt-4 border-t border-slate-200 dark:border-slate-800">
+                <button type="button" onclick="document.getElementById('modalModifierUtilisateur').classList.add('hidden')"
+                    class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-white font-medium">Annuler</button>
+                <button type="submit"
+                    class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold">Enregistrer</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function switchTab(tabName) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+    document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.remove('border-indigo-600', 'text-indigo-600', 'dark:text-indigo-400', 'font-semibold');
+        b.classList.add('border-transparent', 'text-slate-500', 'dark:text-slate-400', 'font-medium');
+    });
+
+    document.getElementById('tab-panel-' + tabName).classList.remove('hidden');
+    const activeBtn = document.getElementById('tab-btn-' + tabName);
+    activeBtn.classList.remove('border-transparent', 'text-slate-500', 'dark:text-slate-400', 'font-medium');
+    activeBtn.classList.add('border-indigo-600', 'text-indigo-600', 'dark:text-indigo-400', 'font-semibold');
+
+    const btnUser = document.getElementById('header-action-utilisateurs');
+    if (btnUser) {
+        if (tabName === 'utilisateurs') {
+            btnUser.classList.remove('hidden');
+        } else {
+            btnUser.classList.add('hidden');
+        }
+    }
+}
+
+function ouvrirModalAjoutUtilisateur() {
+    const form = document.getElementById('formAjoutUtilisateur');
+    if (form) form.reset();
+    const inputIdentifiant = document.getElementById('inputIdentifiantAjout');
+    if (inputIdentifiant) delete inputIdentifiant.dataset.manuel;
+    const hiddenNom = document.getElementById('hiddenNomCompletAjout');
+    if (hiddenNom) hiddenNom.value = '';
+    document.getElementById('modalAjoutUtilisateur').classList.remove('hidden');
+}
+
+function fermerModalAjoutUtilisateur() {
+    document.getElementById('modalAjoutUtilisateur').classList.add('hidden');
+}
+
+function synchroniserMembreUtilisateur(select) {
+    const option = select.options[select.selectedIndex];
+    const nomComplet = option ? (option.getAttribute('data-nom') || '') : '';
+    const suggIdentifiant = option ? (option.getAttribute('data-identifiant') || '') : '';
+
+    const hiddenNom = document.getElementById('hiddenNomCompletAjout');
+    if (hiddenNom) {
+        hiddenNom.value = nomComplet;
+    }
+
+    const inputIdentifiant = document.getElementById('inputIdentifiantAjout');
+    if (inputIdentifiant && suggIdentifiant && !inputIdentifiant.dataset.manuel) {
+        inputIdentifiant.value = suggIdentifiant;
+    }
+}
+
+function toggleApiKey() {
+    const input = document.getElementById('cinetpay_api_key');
+    const icon = document.getElementById('iconApiKey');
+    if (input.type === 'password') {
+        input.type = 'text';
+        icon.classList.replace('fa-eye', 'fa-eye-slash');
+    } else {
+        input.type = 'password';
+        icon.classList.replace('fa-eye-slash', 'fa-eye');
+    }
+}
+
+function testerLienWave() {
+    const url = document.getElementById('wave_business_url').value.trim();
+    if (!url) {
+        alert("Veuillez d'abord saisir votre lien marchand Wave Business.");
+        return;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+function ouvrirModalModifierUtilisateur(btn) {
+    const d = btn.dataset;
+    document.getElementById('modUserIdentifiant').textContent = d.identifiant;
+    document.getElementById('formModifierUtilisateur').action = `/parametres/utilisateurs/${d.id}/modifier`;
+    document.getElementById('modUserNom').value = d.nom || '';
+    document.getElementById('modUserRole').value = d.role || 'lecteur';
+    document.getElementById('modUserActif').value = d.actif || '1';
+    document.getElementById('modalModifierUtilisateur').classList.remove('hidden');
+}
+
+function filtrerTableauHistorique() {
+    const filtre = document.getElementById('rechercheHistorique').value.toLowerCase();
+    const lignes = document.querySelectorAll('#tableHistorique tbody tr');
+    lignes.forEach(tr => {
+        const texte = tr.textContent.toLowerCase();
+        tr.style.display = texte.includes(filtre) ? '' : 'none';
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const params = new URLSearchParams(window.location.search);
+    const succes = params.get('succes');
+    const erreur = params.get('erreur');
+    const tab = params.get('tab');
+
+    if (tab === 'historique' || params.has('filtre_user') || params.has('filtre_module')) {
+        switchTab('historique');
+    } else if (['ajoute', 'modifie'].includes(succes) || ['doublon', 'mdp', 'auto_desactivation', 'champs'].includes(erreur)) {
+        switchTab('utilisateurs');
+    }
+});
+</script>
+{% endblock %}

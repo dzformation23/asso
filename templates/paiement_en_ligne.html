@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Paiement en ligne — Espace Mutuelle</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                        serif: ['Cormorant Garamond', 'serif'],
+                    },
+                    colors: {
+                        ivory: '#faf8f5',
+                        navy: '#0f172a',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-ivory text-navy min-h-dvh flex flex-col justify-between antialiased selection:bg-amber-200 selection:text-navy relative overflow-x-hidden">
+
+    <!-- Lumières douces d'arrière-plan -->
+    <div class="fixed -top-32 -right-32 w-96 h-96 bg-amber-200/40 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="fixed bottom-0 -left-32 w-96 h-96 bg-indigo-100/70 rounded-full blur-3xl pointer-events-none"></div>
+
+    <!-- En-tête -->
+    <header class="border-b border-stone-200/80 bg-white/85 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-navy flex items-center justify-center shadow-sm border border-amber-400/30">
+                    <i class="fa-solid fa-shield-halved text-amber-400"></i>
+                </div>
+                <div>
+                    <span class="font-serif font-bold text-xl sm:text-2xl tracking-wide text-navy block leading-none">Espace Mutuelle</span>
+                    <span class="text-[11px] uppercase tracking-[0.14em] text-amber-700 font-semibold">Paiement en Ligne Sécurisé</span>
+                </div>
+            </div>
+
+            <a href="/connexion"
+               class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200/80 border border-stone-200 text-xs sm:text-sm font-semibold text-navy transition">
+                <i class="fa-solid fa-right-to-bracket text-amber-700"></i>
+                <span>Connexion</span>
+            </a>
+        </div>
+    </header>
+
+    <!-- Contenu principal -->
+    <main class="relative z-10 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10 my-auto">
+
+        {% set messages_erreur = {
+            'matricule': 'Aucun membre actif trouvé avec ce matricule.',
+            'montant': 'Le montant minimum est de 500 FCFA.',
+            'paiement_non_valide': 'Le paiement n’a pas encore été validé par l’opérateur.',
+            'verification_impossible': 'Impossible de vérifier le statut du paiement pour le moment.',
+            'connexion_passerelle': 'Erreur de connexion à la passerelle de paiement. Réessayez.',
+            'init_cinetpay': 'Échec de l’initialisation du paiement CinetPay.',
+            'config_wave': 'Le lien marchand Wave Business n’est pas encore configuré.',
+            'config_cinetpay': 'Les clés API CinetPay ne sont pas encore configurées.'
+        } %}
+        {% if erreur %}
+        <div class="mb-6 flex items-center gap-3 bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3.5 rounded-2xl text-sm shadow-sm">
+            <i class="fa-solid fa-circle-exclamation text-rose-500 shrink-0"></i>
+            <span>{{ messages_erreur.get(erreur, erreur) }}</span>
+        </div>
+        {% endif %}
+
+        {% if cotisation_validee %}
+        <div class="mb-6 bg-emerald-50 border border-emerald-200 rounded-2xl p-5 sm:p-6 shadow-sm">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div class="flex items-start gap-3.5">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
+                        <i class="fa-solid fa-circle-check text-lg"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-emerald-900">Paiement certifié et encaissé !</h2>
+                        <p class="text-xs sm:text-sm text-slate-700 mt-1">
+                            Reçu <span class="font-mono font-semibold text-navy">{{ cotisation_validee.reference }}</span> —
+                            {{ cotisation_validee.membre.nom_complet }} ({{ cotisation_validee.membre.matricule }})
+                        </p>
+                        <p class="text-xs text-slate-600 mt-1">
+                            Montant : <span class="font-semibold text-emerald-800">{{ "{:,.0f}".format(cotisation_validee.montant).replace(",", " ") }} FCFA</span>
+                            • Canal : {{ cotisation_validee.mode_paiement }}
+                        </p>
+                    </div>
+                </div>
+                <a href="/paiement/recu/{{ cotisation_validee.id }}"
+                   class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition shrink-0 shadow-sm">
+                    <i class="fa-solid fa-receipt"></i> Voir mon reçu
+                </a>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Carte Formulaire -->
+        <div class="bg-white border border-stone-200/90 rounded-3xl p-5 sm:p-8 shadow-[0_20px_50px_-20px_rgba(15,23,42,0.12)]">
+            <div class="mb-6 pb-5 border-b border-stone-100">
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-700 uppercase tracking-[0.16em] mb-1.5">
+                    <i class="fa-solid fa-bolt text-amber-600"></i> Validation automatique
+                </span>
+                <h1 class="font-serif text-3xl sm:text-4xl font-bold text-navy leading-tight">Payer ma cotisation en ligne</h1>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1.5">
+                    Entrez votre matricule et le montant : vous serez redirigé vers le guichet sécurisé et votre reçu sera généré automatiquement.
+                </p>
+            </div>
+
+            <form method="POST" action="/paiement/initier" class="space-y-5">
+                <div>
+                    <label for="matricule" class="block text-xs uppercase tracking-wider font-semibold text-slate-700 mb-1.5">
+                        Matricule Adhérent *
+                    </label>
+                    <div class="relative group">
+                        <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-amber-600 transition-colors">
+                            <i class="fa-solid fa-id-card"></i>
+                        </div>
+                        <input type="text" id="matricule" name="matricule" required
+                               placeholder="Ex: MUT-2026-0001"
+                               class="w-full pl-11 pr-4 py-3.5 bg-stone-50/80 border border-stone-200 rounded-xl text-navy placeholder-slate-400 uppercase font-mono text-base sm:text-sm focus:bg-white focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10 transition">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="type_cotisation" class="block text-xs uppercase tracking-wider font-semibold text-slate-700 mb-1.5">
+                            Type de cotisation *
+                        </label>
+                        <select id="type_cotisation" name="type_cotisation"
+                                class="w-full px-3.5 py-3.5 bg-stone-50/80 border border-stone-200 rounded-xl text-navy text-base sm:text-sm focus:bg-white focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10 transition">
+                            <option value="Mensuelle">Cotisation Mensuelle</option>
+                            <option value="Adhésion">Droit d'Adhésion</option>
+                            <option value="Exceptionnelle">Cotisation Exceptionnelle</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="periode" class="block text-xs uppercase tracking-wider font-semibold text-slate-700 mb-1.5">
+                            Période concernée
+                        </label>
+                        <input type="month" id="periode" name="periode" value="{{ mois_courant }}"
+                               class="w-full px-3.5 py-3.5 bg-stone-50/80 border border-stone-200 rounded-xl text-navy text-base sm:text-sm focus:bg-white focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10 transition">
+                    </div>
+                </div>
+
+                {% if evenements %}
+                <div>
+                    <label for="evenement_id" class="block text-xs uppercase tracking-wider font-semibold text-slate-700 mb-1.5">
+                        Événement lié (optionnel)
+                    </label>
+                    <select id="evenement_id" name="evenement_id"
+                            class="w-full px-3.5 py-3.5 bg-stone-50/80 border border-stone-200 rounded-xl text-navy text-base sm:text-sm focus:bg-white focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10 transition">
+                        <option value="">-- Cotisation générale --</option>
+                        {% for ev in evenements %}
+                        <option value="{{ ev.id }}">{{ ev.titre }} ({{ ev.date_debut.strftime('%d/%m/%Y') }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+
+                <div>
+                    <label for="montant" class="block text-xs uppercase tracking-wider font-semibold text-slate-700 mb-1.5">
+                        Montant à payer (FCFA) *
+                    </label>
+                    <input type="number" id="montant" name="montant" min="500" step="500" required
+                           value="5000" oninput="majRecap()"
+                           class="w-full px-4 py-3.5 bg-stone-50/80 border border-stone-200 rounded-xl text-amber-700 font-mono font-bold text-lg focus:bg-white focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10 transition">
+                    <div class="flex flex-wrap gap-2 mt-2.5">
+                        {% for preset in [2000, 5000, 10000, 25000] %}
+                        <button type="button" onclick="document.getElementById('montant').value={{ preset }}; majRecap();"
+                                class="px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-amber-50 hover:border-amber-300 border border-stone-200 text-xs font-mono font-semibold text-slate-700 hover:text-amber-900 transition">
+                            {{ "{:,}".format(preset).replace(",", " ") }} F
+                        </button>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Boutons de paiement -->
+                <div class="pt-3 space-y-3">
+                    <button type="submit" name="passerelle" value="CinetPay" onclick="majCanal('CinetPay')"
+                            class="w-full py-3.5 px-6 bg-navy hover:bg-slate-800 text-white font-semibold text-sm rounded-xl shadow-md shadow-slate-900/15 transition flex items-center justify-center gap-2.5">
+                        <i class="fa-solid fa-shield-check text-amber-400"></i>
+                        <span>Payer par Mobile Money / Carte (Automatique)</span>
+                    </button>
+
+                    <button type="submit" name="passerelle" value="WaveBusiness" onclick="majCanal('Wave Business')"
+                            class="w-full py-3.5 px-6 bg-sky-500 hover:bg-sky-600 text-white font-bold text-sm rounded-xl shadow-md shadow-sky-500/20 transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-mobile-screen"></i>
+                        <span>Payer directement avec Wave Business</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </main>
+
+    <footer class="relative z-10 border-t border-stone-200/80 bg-white/60 py-5 px-4 text-center text-xs text-slate-500">
+        © 2026 Espace Mutuelle — Paiement certifié CinetPay & Wave Business.
+    </footer>
+    <script>
+        function majCanal(valeur) {
+            const el = document.getElementById('recapCanal');
+            if (el) el.textContent = valeur;
+        }
+        function majRecap() {
+            const el = document.getElementById('recapMontant');
+            if (!el) return;
+            const val = parseFloat(document.getElementById('montant').value || 0);
+            el.textContent = val.toLocaleString('fr-FR') + ' FCFA';
+        }
+    </script>
+</body>
+</html>

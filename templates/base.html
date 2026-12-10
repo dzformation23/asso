@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Mutuelle Manager{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class'
+        }
+    </script>
+    <script>
+        if (localStorage.getItem('theme') === 'light') {
+            document.documentElement.classList.remove('dark');
+        } else {
+            document.documentElement.classList.add('dark');
+        }
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        @keyframes toastProgressShrink {
+            from { width: 100%; }
+            to { width: 0%; }
+        }
+        .toast-progress-bar {
+            animation-name: toastProgressShrink;
+            animation-timing-function: linear;
+            animation-fill-mode: forwards;
+        }
+        .toast-card:hover .toast-progress-bar {
+            animation-play-state: paused;
+        }
+        .app-main {
+            position: relative;
+            isolation: isolate;
+        }
+        .app-watermark {
+            position: absolute;
+            z-index: -1;
+            inset: 0;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+            grid-auto-rows: 84px;
+            align-content: start;
+            justify-items: center;
+            align-items: center;
+            overflow: hidden;
+            color: rgba(234, 179, 8, 0.42);
+            opacity: 0.22;
+            pointer-events: none;
+        }
+        .app-watermark i {
+            font-size: 21px;
+        }
+        .dark .app-watermark {
+            color: rgba(250, 204, 21, 0.55);
+        }
+        @media (max-width: 640px) {
+            .app-watermark {
+                grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+                grid-auto-rows: 72px;
+            }
+            .app-watermark i {
+                font-size: 18px;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-[#0f172a] dark:text-slate-100 min-h-screen flex transition-colors duration-200 overflow-x-hidden">
+
+    {% set path = request.url.path if request is defined else '' %}
+    {% set qp = request.query_params if request is defined else {} %}
+    {% set role = (utilisateur.role | lower) if utilisateur is defined and utilisateur and utilisateur.role else '' %}
+
+    <!-- Overlay mobile/tablette pour fermer la sidebar -->
+    <div id="sidebarOverlay" onclick="closeSidebar()"
+        class="fixed inset-0 bg-slate-950/60 dark:bg-black/70 z-30 hidden lg:hidden transition-opacity"></div>
+
+    <!-- Sidebar Bleu & Jaune (tiroir sur < lg, fixe sur lg+) -->
+    <aside id="sidebar"
+        class="w-60 lg:w-44 bg-blue-900 dark:bg-[#1e293b] text-white border-r border-blue-950/20 dark:border-slate-800 flex flex-col fixed inset-y-0 left-0 h-full z-40 -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out">
+        <div class="p-4 lg:p-6 border-b border-blue-800/80 dark:border-slate-800 flex items-start justify-between gap-2">
+            <div>
+                <h1 class="text-lg lg:text-xl font-bold text-amber-400 flex items-center gap-1">
+                    <i class="fa-solid fa-hand-holding-heart"></i> MutuellePro
+                </h1>
+                <p class="text-xs text-blue-200 dark:text-slate-400 mt-1">Gestion & Solidarité</p>
+            </div>
+            <button type="button" onclick="closeSidebar()" aria-label="Fermer le menu"
+                class="lg:hidden text-blue-200 hover:text-white p-1 rounded-lg">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <nav class="flex-1 p-3 lg:p-4 space-y-1.5 lg:space-y-2 text-sm overflow-y-auto">
+            {% if role in ['admin', 'tresorier', 'secretaire', 'lecteur'] %}
+            <a href="/dashboard"
+                class="flex items-center gap-3 px-2.5 py-1 lg:py-0.5 rounded-lg transition {% if path.startswith('/dashboard') %}bg-amber-400 text-blue-950 font-bold font-mono{% else %}text-blue-100 dark:text-slate-300 hover:bg-blue-800 dark:hover:bg-slate-800 hover:text-amber-300{% endif %}">
+                <i class="fa-solid fa-home w-5 {% if not path.startswith('/dashboard') %}text-amber-400{% endif %}"></i> Tableau de Bord
+            </a>
+            {% endif %}
+
+            
+            {% if role in ['admin', 'secretaire', 'lecteur'] %}
+            <a href="/membres"
+                class="flex items-center gap-3 px-2.5 py-1 lg:py-0.5 rounded-lg transition {% if path.startswith('/membres') %}bg-amber-400 text-blue-950 font-bold font-mono{% else %}text-blue-100 dark:text-slate-300 hover:bg-blue-800 dark:hover:bg-slate-800 hover:text-amber-300{% endif %}">
+                <i class="fa-solid fa-users w-5 {% if not path.startswith('/membres') %}text-amber-400{% endif %}"></i> Membres
+            </a>
+            {% endif %}
+
+            {% if role in ['admin', 'tresorier', 'lecteur'] %}
+            <a href="/cotisations"
+                class="flex items-center gap-3 px-2.5 py-1 lg:py-0.5 rounded-lg transition {% if path.startswith('/cotisations') %}bg-amber-400 text-blue-950 font-bold font-mono{% else %}text-blue-100 dark:text-slate-300 hover:bg-blue-800 dark:hover:bg-slate-800 hover:text-amber-300{% endif %}">
+                <i class="fa-solid fa-coins w-5 {% if not path.startswith('/cotisations') %}text-amber-400{% endif %}"></i> Cotisations
+            </a>
+            {% endif %}
+
+            {% if role in ['admin', 'tresorier', 'lecteur'] %}
+            <a href="/caisse"
+                class="flex items-center gap-3 px-2.5 py-1 lg:py-0.5 rounded-lg transition {% if path.startswith('/caisse') %}bg-amber-400 text-blue-950 font-bold font-mono{% else %}text-blue-100 dark:text-slate-300 hover:bg-blue-800 dark:hover:bg-slate-800 hover:text-amber-300{% endif %}">
+                <i class="fa-solid fa-cash-register w-5 {% if not path.startswith('/caisse') %}text-amber-400{% endif %}"></i> Caisse
+            </a>
+            {% endif %}
+
+            {% if role in ['admin', 'tresorier', 'lecteur'] %}
+            <a href="/prestations"
+                class="flex items-center gap-3 px-2.5 py-1 lg:py-0.5 rounded-lg transition {% if path.startswith('/prestations') %}bg-amber-400 text-blue-950 font-bold font-mono{% else %}text-blue-100 dark:text-slate-300 hover:bg-blue-800 dark:hover:bg-slate-800 hover:text-amber-300{% endif %}">
+                <i class="fa-solid fa-hand-holding-medical w-5 {% if not path.startswith('/prestations') %}text-amber-400{% endif %}"></i> Prestations & Aides
+            </a>
+            {% endif %}
+
+            {% if role in ['admin', 'tresorier', 'secretaire', 'lecteur'] %}
+            <a href="/evenements"
+                class="flex items-center gap-3 px-2.5 py-1 lg:py-0.5 rounded-lg transition {% if path.startswith('/evenements') %}bg-amber-400 text-blue-950 font-bold font-mono{% else %}text-blue-100 dark:text-slate-300 hover:bg-blue-800 dark:hover:bg-slate-800 hover:text-amber-300{% endif %}">
+                <i class="fa-solid fa-calendar-days w-5 {% if not path.startswith('/evenements') %}text-amber-400{% endif %}"></i> Événements
+            </a>
+            {% endif %}
+
+            {% if role == 'admin' %}
+            <a href="/parametres"
+                class="flex items-center gap-3 px-2.5 py-1 lg:py-0.5 rounded-lg transition {% if path.startswith('/parametres') %}bg-amber-400 text-blue-950 font-bold font-mono{% else %}text-blue-100 dark:text-slate-300 hover:bg-blue-800 dark:hover:bg-slate-800 hover:text-amber-300{% endif %}">
+                <i class="fa-solid fa-cog w-5 {% if not path.startswith('/parametres') %}text-amber-400{% endif %}"></i> Paramètres
+            </a>
+            {% endif %}
+        </nav>
+
+        <!-- Bouton bascule Thème Clair / Sombre -->
+        <div class="p-3 lg:p-4 border-t border-blue-800/80 dark:border-slate-800">
+            <button type="button" id="themeToggle" onclick="toggleTheme()"
+                class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-blue-950/70 hover:bg-blue-950 dark:bg-slate-800 dark:hover:bg-slate-700 text-white text-sm font-medium border border-amber-400/30 transition">
+                <span class="flex items-center gap-1.5">
+                    <i id="themeIcon" class="fa-solid fa-sun text-amber-400"></i>
+                    <span class="text-[0.65rem]" id="themeLabel">Mode Clair</span>
+                </span>
+                <span class="text-[0.55rem] px-1 py-0.5 rounded bg-amber-400 text-blue-950 font-bold font-mono" id="themeBadge">DARK</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- Colonne droite : Bande supérieure + Contenu -->
+    <div class="flex-1 min-w-0 lg:ml-44 flex flex-col min-h-screen">
+
+        <!-- Bande supérieure avec bouton menu mobile à gauche et profil à droite -->
+        <header class="h-12 lg:h-11 bg-white/90 dark:bg-[#1e293b]/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 flex items-center justify-between lg:justify-end sticky top-0 z-20 transition-colors duration-200">
+            <button type="button" id="menuBtn" onclick="toggleSidebar()" aria-label="Ouvrir le menu"
+                class="lg:hidden inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <i class="fa-solid fa-bars text-base"></i>
+                <span class="text-xs font-semibold text-blue-950 dark:text-amber-400 sm:hidden">MutuellePro</span>
+            </button>
+
+            <div class="relative flex items-center gap-2 sm:gap-2.5">
+                {% if utilisateur is defined and utilisateur %}
+                <span class="text-xs text-slate-600 dark:text-slate-300 font-medium hidden sm:inline truncate max-w-[200px] md:max-w-none">
+                    {{ utilisateur.nom_complet }}
+                    <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                        {{ utilisateur.role }}
+                    </span>
+                </span>
+                {% endif %}
+                <button type="button" id="profileBtn" onclick="toggleProfileMenu()"
+                    title="Profil"
+                    class="w-7 h-7 rounded-full overflow-hidden bg-blue-900 dark:bg-slate-700 text-amber-400 hover:bg-blue-800 dark:hover:bg-slate-600 flex items-center justify-center border border-amber-400/40 transition shrink-0">
+                    {% if utilisateur is defined and utilisateur and utilisateur.photo_url %}
+                    <img src="{{ utilisateur.photo_url }}"
+                        alt="Photo de profil de {{ utilisateur.nom_complet }}"
+                        class="w-full h-full object-cover">
+                    {% else %}
+                    <i class="fa-solid fa-user text-xs"></i>
+                    {% endif %}
+                </button>
+
+                <!-- Menu profil -->
+                <div id="profileMenu" class="hidden absolute right-0 top-8 w-44 rounded-lg bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-700 shadow-lg py-1 text-xs z-30">
+                    {% if utilisateur is defined and utilisateur %}
+                    <div class="sm:hidden px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                        <div class="font-semibold text-slate-800 dark:text-slate-200 truncate">{{ utilisateur.nom_complet }}</div>
+                        <div class="font-mono text-[10px] text-indigo-600 dark:text-indigo-400">{{ utilisateur.role }}</div>
+                    </div>
+                    {% endif %}
+                    <a href="/profil" class="flex items-center gap-2 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                        <i class="fa-solid fa-id-card text-amber-500 w-3.5"></i> Mon profil
+                    </a>
+                    <a href="/manuel" class="flex items-center gap-2 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                        <i class="fa-solid fa-book-open text-amber-500 w-3.5"></i> Manuel d'utilisation
+                    </a>
+                    <a href="/deconnexion" class="flex items-center gap-2 px-3 py-2 text-rose-600 dark:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                        <i class="fa-solid fa-right-from-bracket w-3.5"></i> Déconnexion
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <!-- Zone de contenu -->
+        <main class="app-main flex-1 p-4 sm:p-6 lg:p-8 min-w-0">
+            <div class="app-watermark" aria-hidden="true">
+                {% for _ in range(180) %}<i class="fa-solid fa-hand-holding-heart"></i>{% endfor %}
+            </div>
+
+            {% set _erreur_val = erreur if (erreur is defined and erreur) else qp.get('erreur') %}
+            {% set _succes_val = succes if (succes is defined and succes) else (qp.get('succes') or qp.get('success')) %}
+            {% set _flash_val = flash if (flash is defined and flash and flash.message) else None %}
+
+            {% set _has_erreur = _erreur_val is not none and _erreur_val != '' %}
+            {% set _has_succes = _succes_val is not none and _succes_val != '' %}
+            {% set _has_flash = _flash_val is not none %}
+
+           {% set _is_warning = (_has_flash and _flash_val.type == 'warning') or (_erreur_val in ['statut', 'historique', 'mdp', 'taille', 'auto_desactivation', 'role']) %}
+            {% set _is_info = (_has_flash and _flash_val.type == 'info') %}
+            {% set _is_success = (_has_flash and _flash_val.type == 'success') or (_has_succes and not _has_erreur) %}
+
+            {% set _titre = None %}
+            {% set _message = None %}
+
+            {% if _has_flash %}
+                {% set _message = _flash_val.message %}
+                {% if _is_success %}
+                    {% set _titre = "Succès" %}
+                {% elif _is_warning %}
+                    {% set _titre = "Attention" %}
+                {% elif _is_info %}
+                    {% set _titre = "Information" %}
+                {% else %}
+                    {% set _titre = "Erreur" %}
+                {% endif %}
+            {% elif _has_erreur %}
+                {% set _titre = "Attention" if _is_warning else "Erreur" %}
+                {% if _erreur_val == 'identifiants' %}
+                    {% set _message = "Identifiant ou mot de passe incorrect. Vérifiez vos identifiants." %}
+                {% elif _erreur_val == 'inactif' %}
+                    {% set _message = "Ce compte est désactivé. Contactez l'administrateur." %}
+                {% elif _erreur_val == 'montant' %}
+                    {% set _message = "Le montant saisi doit être supérieur à 0 FCFA." %}
+                {% elif _erreur_val == 'statut' %}
+                    {% set _message = "Seuls les membres actifs peuvent enregistrer une nouvelle cotisation." %}
+                {% elif _erreur_val == 'historique' %}
+                    {% set _message = "Suppression impossible : ce membre possède déjà un historique de cotisations ou de prestations." %}
+                {% elif _erreur_val == 'doublon' %}
+                    {% set _message = "Cet identifiant est déjà utilisé par un autre compte." %}
+                {% elif _erreur_val == 'mdp' %}
+                    {% set _message = "Le mot de passe doit contenir au moins 6 caractères." %}
+                {% elif _erreur_val == 'auto_desactivation' %}
+                    {% set _message = "Vous ne pouvez pas désactiver votre propre compte administrateur." %}
+                {% elif _erreur_val == 'role' %}
+                    {% set _message = "Accès refusé : votre rôle actuel ne vous permet pas d'effectuer cette action." %}
+                {% elif _erreur_val == 'ancien' %}
+                    {% set _message = "L'ancien mot de passe saisi est incorrect." %}
+                {% elif _erreur_val == 'taille' %}
+                    {% set _message = "Le nouveau mot de passe doit contenir au moins 6 caractères." %}
+                {% elif _erreur_val == 'confirmation' %}
+                    {% set _message = "La confirmation du mot de passe ne correspond pas." %}
+                {% else %}
+                    {% set _message = "Une erreur est survenue lors du traitement de la demande." %}
+                {% endif %}
+            {% elif _has_succes %}
+                {% if _succes_val == 'ajoute' %}
+                    {% set _titre = "Enregistrement validé" %}
+                    {% set _message = "L'enregistrement a été effectué avec succès." %}
+                {% elif _succes_val == 'modifie' %}
+                    {% set _titre = "Modification validée" %}
+                    {% set _message = "Les modifications ont bien été enregistrées." %}
+                {% elif _succes_val == 'supprime' %}
+                    {% set _titre = "Suppression effectuée" %}
+                    {% set _message = "L'élément a été supprimé avec succès." %}
+                {% else %}
+                    {% set _titre = "Opération réussie" %}
+                    {% set _message = "Opération effectuée avec succès." %}
+                {% endif %}
+            {% endif %}
+
+            <!-- Conteneur pour notifications dynamiques JS (toast avec barre de chargement & disparition auto) -->
+            <div id="dynamic-toast-container" class="fixed top-14 right-4 sm:right-6 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-2 sm:px-0"></div>
+
+            {% block content %}{% endblock %}
+        </main>
+
+    </div>
+
+    <!-- Modale de confirmation de suppression (style MutuellePro) -->
+    <div id="modalConfirmerSuppression" class="hidden fixed inset-0 bg-slate-950/60 dark:bg-black/70 flex items-center justify-center z-50 p-4">
+        <div class="bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-700 rounded-xl w-full max-w-md p-6 shadow-xl">
+            <div class="flex items-start gap-3.5 mb-4">
+                <div class="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 mt-0.5">
+                    <i class="fa-solid fa-trash-can text-base"></i>
+                </div>
+                <div>
+                    <h3 id="titreConfirmerSuppression" class="text-base font-bold text-slate-900 dark:text-white">Confirmer la suppression</h3>
+                    <p id="messageConfirmerSuppression" class="text-sm text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                        Êtes-vous sûr de vouloir supprimer cet élément ? Cette action est irréversible.
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2.5 pt-4 border-t border-slate-200 dark:border-slate-800 text-sm">
+                <button type="button" onclick="fermerModalSuppression()"
+                    class="px-4 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-white font-medium transition">
+                    Annuler
+                </button>
+                <button type="button" id="btnValiderSuppression"
+                    class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-medium inline-flex items-center gap-2 shadow-sm transition">
+                    <i class="fa-solid fa-trash text-xs"></i> Supprimer
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function openSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            sidebar.classList.remove('-translate-x-full');
+            overlay.classList.remove('hidden');
+        }
+
+        function closeSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            sidebar.classList.add('-translate-x-full');
+            overlay.classList.add('hidden');
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            if (sidebar.classList.contains('-translate-x-full')) {
+                openSidebar();
+            } else {
+                closeSidebar();
+            }
+        }
+
+        function updateThemeUI() {
+            const isDark = document.documentElement.classList.contains('dark');
+            const icon = document.getElementById('themeIcon');
+            const label = document.getElementById('themeLabel');
+            const badge = document.getElementById('themeBadge');
+
+            if (isDark) {
+                icon.className = 'fa-solid fa-sun text-amber-400';
+                label.textContent = 'Mode Clair';
+                badge.textContent = 'DARK';
+            } else {
+                icon.className = 'fa-solid fa-moon text-amber-300';
+                label.textContent = 'Mode Sombre';
+                badge.textContent = 'LIGHT';
+            }
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const isDark = html.classList.toggle('dark');
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+            updateThemeUI();
+        }
+
+        function toggleProfileMenu() {
+            const menu = document.getElementById('profileMenu');
+            menu.classList.toggle('hidden');
+        }
+
+        document.addEventListener('click', function (event) {
+            const btn = document.getElementById('profileBtn');
+            const menu = document.getElementById('profileMenu');
+            if (btn && menu && !btn.contains(event.target) && !menu.contains(event.target)) {
+                menu.classList.add('hidden');
+            }
+        });
+
+        window.addEventListener('resize', function () {
+            if (window.innerWidth >= 1024) {
+                document.getElementById('sidebarOverlay').classList.add('hidden');
+            }
+        });
+
+        function showProToast(message, type = 'success', duration = 4500, titre = null) {
+            const container = document.getElementById('dynamic-toast-container');
+            if (!container) return;
+
+            const styles = {
+                success: {
+                    box: 'bg-white dark:bg-[#1e293b] border-emerald-200 dark:border-emerald-500/30 text-slate-800 dark:text-slate-100',
+                    badge: 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400',
+                    bar: 'bg-emerald-500',
+                    icon: 'fa-circle-check',
+                    defaultTitle: 'Succès'
+                },
+                error: {
+                    box: 'bg-white dark:bg-[#1e293b] border-rose-200 dark:border-rose-500/30 text-slate-800 dark:text-slate-100',
+                    badge: 'bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400',
+                    bar: 'bg-rose-500',
+                    icon: 'fa-circle-xmark',
+                    defaultTitle: 'Erreur'
+                },
+                warning: {
+                    box: 'bg-white dark:bg-[#1e293b] border-amber-200 dark:border-amber-500/30 text-slate-800 dark:text-slate-100',
+                    badge: 'bg-amber-100 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400',
+                    bar: 'bg-amber-400',
+                    icon: 'fa-triangle-exclamation',
+                    defaultTitle: 'Attention'
+                },
+                info: {
+                    box: 'bg-white dark:bg-[#1e293b] border-blue-200 dark:border-blue-500/30 text-slate-800 dark:text-slate-100',
+                    badge: 'bg-blue-100 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400',
+                    bar: 'bg-blue-600 dark:bg-indigo-500',
+                    icon: 'fa-circle-info',
+                    defaultTitle: 'Information'
+                }
+            };
+
+            const s = styles[type] || styles.info;
+            const toastTitle = titre || s.defaultTitle;
+            const toast = document.createElement('div');
+            toast.className = `toast-card pointer-events-auto relative overflow-hidden border rounded-xl shadow-xl text-sm transition-all duration-300 opacity-0 translate-x-4 ${s.box}`;
+            toast.innerHTML = `
+                <div class="px-4 py-3 flex items-start gap-3">
+                    <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${s.badge}">
+                        <i class="fa-solid ${s.icon} text-xs"></i>
+                    </span>
+                    <div class="flex-1 min-w-0">
+                        <div class="text-xs font-bold uppercase tracking-wider opacity-80">${toastTitle}</div>
+                        <div class="font-medium leading-snug mt-0.5">${message}</div>
+                    </div>
+                    <button type="button" class="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-lg transition" aria-label="Fermer">
+                        <i class="fa-solid fa-xmark text-xs"></i>
+                    </button>
+                </div>
+                <div class="h-1 w-full bg-slate-100 dark:bg-slate-800">
+                    <div class="toast-progress-bar h-full ${s.bar}" style="animation-duration: ${duration}ms;"></div>
+                </div>
+            `;
+
+            const closeBtn = toast.querySelector('button');
+            let autoCloseTimer = null;
+            let remainingTime = duration;
+            let startedAt = Date.now();
+            let dismissed = false;
+
+            const removeToast = () => {
+                if (dismissed) return;
+                dismissed = true;
+                clearTimeout(autoCloseTimer);
+                toast.classList.add('opacity-0', 'translate-x-4');
+                setTimeout(() => toast.remove(), 260);
+            };
+
+            const startTimer = (delay) => {
+                clearTimeout(autoCloseTimer);
+                startedAt = Date.now();
+                remainingTime = delay;
+                autoCloseTimer = setTimeout(removeToast, delay);
+            };
+
+            toast.addEventListener('mouseenter', () => {
+                clearTimeout(autoCloseTimer);
+                remainingTime = Math.max(0, remainingTime - (Date.now() - startedAt));
+            });
+
+            toast.addEventListener('mouseleave', () => {
+                if (!dismissed && remainingTime > 0) {
+                    startTimer(remainingTime);
+                }
+            });
+
+            closeBtn.addEventListener('click', removeToast);
+
+            container.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.remove('opacity-0', 'translate-x-4'));
+
+            if (duration > 0) {
+                startTimer(duration);
+            }
+        }
+
+        let _formulaireSuppressionEnAttente = null;
+
+        function confirmerSuppressionPro(event, message, titre = 'Confirmer la suppression') {
+            if (event) event.preventDefault();
+            const form = event ? event.target.closest('form') : null;
+            if (!form) return false;
+
+            _formulaireSuppressionEnAttente = form;
+            document.getElementById('titreConfirmerSuppression').textContent = titre;
+            document.getElementById('messageConfirmerSuppression').textContent =
+                message || 'Êtes-vous sûr de vouloir effectuer cette suppression ? Cette action est irréversible.';
+
+            document.getElementById('modalConfirmerSuppression').classList.remove('hidden');
+            return false;
+        }
+
+        function fermerModalSuppression() {
+            document.getElementById('modalConfirmerSuppression').classList.add('hidden');
+            _formulaireSuppressionEnAttente = null;
+        }
+
+        document.getElementById('btnValiderSuppression').addEventListener('click', function () {
+            if (_formulaireSuppressionEnAttente) {
+                const formToSubmit = _formulaireSuppressionEnAttente;
+                fermerModalSuppression();
+                formToSubmit.submit();
+            }
+        });
+
+        document.getElementById('modalConfirmerSuppression').addEventListener('click', function (e) {
+            if (e.target === this) {
+                fermerModalSuppression();
+            }
+        });
+
+        {% if _message %}
+        document.addEventListener('DOMContentLoaded', function () {
+            showProToast(
+                {{ _message | tojson }},
+                {{ ('success' if _is_success else ('warning' if _is_warning else ('info' if _is_info else 'error'))) | tojson }},
+                4500,
+                {{ (_titre or '') | tojson }}
+            );
+        });
+        {% endif %}
+
+         
+
+        updateThemeUI();
+    </script>
+
+</body>
+</html>

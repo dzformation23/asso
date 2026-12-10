@@ -1,0 +1,318 @@
+{% extends "base.html" %}
+{% block title %}Bilan — {{ evenement.titre }} | MutuellePro{% endblock %}
+
+{% block content %}
+{% set role = (utilisateur.role | lower) if utilisateur is defined and utilisateur and utilisateur.role else '' %}
+
+<div class="max-w-7xl mx-auto space-y-6">
+
+    <!-- Fil d'Ariane & En-tête -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <a href="/evenements" class="inline-flex items-center gap-1.5 text-xs text-amber-500 hover:text-amber-400 mb-1">
+                <i class="fa-solid fa-arrow-left"></i> Retour aux événements
+            </a>
+            <div class="flex flex-wrap items-center gap-2.5">
+                <h2 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+                    {{ evenement.titre }}
+                </h2>
+                {% if evenement.statut == 'termine' %}
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">Terminé</span>
+                {% elif evenement.statut == 'annule' %}
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">Annulé</span>
+                {% else %}
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">Planifié</span>
+                {% endif %}
+            </div>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                {{ evenement.date_debut.strftime('%d/%m/%Y %H:%M') }} • {{ evenement.lieu or 'Lieu non précisé' }}
+            </p>
+        </div>
+
+        {% if role in ['admin', 'tresorier', 'secretaire'] %}
+        <div class="flex flex-wrap items-center gap-2.5">
+            <form method="post" action="/evenements/{{ evenement.id }}/statut" class="inline-flex items-center gap-2">
+                <select name="statut" onchange="this.form.submit()" aria-label="Statut de l'événement"
+                    class="bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-amber-400">
+                    <option value="planifie" {% if evenement.statut == 'planifie' %}selected{% endif %}>Planifié</option>
+                    <option value="termine" {% if evenement.statut == 'termine' %}selected{% endif %}>Terminé</option>
+                    <option value="annule" {% if evenement.statut == 'annule' %}selected{% endif %}>Annulé</option>
+                </select>
+            </form>
+
+            <button type="button" onclick="ouvrirModalDepense()"
+                class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-blue-950 font-bold text-sm shadow transition shrink-0">
+                <i class="fa-solid fa-receipt"></i> Ajouter une dépense
+            </button>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if evenement.description %}
+    <div class="bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+            Description / Ordre du jour
+        </div>
+        <p class="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-line">{{ evenement.description }}</p>
+    </div>
+    {% endif %}
+
+    <!-- Cartes du bilan & Répartition -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+            <div class="text-xs text-slate-500 dark:text-slate-400">Budget prévisionnel</div>
+            <div class="text-lg font-bold font-mono text-slate-900 dark:text-white mt-1">
+                {{ "{:,.0f}".format(bilan.budget_prevu).replace(",", " ") }} <span class="text-xs font-normal text-slate-400">FCFA</span>
+            </div>
+        </div>
+
+        <div class="bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+            <div class="text-xs text-slate-500 dark:text-slate-400">Entrées liées (Cotisations)</div>
+            <div class="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">
+                +{{ "{:,.0f}".format(bilan.entrees_liees).replace(",", " ") }} <span class="text-xs font-normal text-slate-400">FCFA</span>
+            </div>
+        </div>
+
+        <div class="bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+            <div class="text-xs text-slate-500 dark:text-slate-400">Sorties réelles de l'événement</div>
+            <div class="text-lg font-bold font-mono text-rose-600 dark:text-rose-400 mt-1">
+                -{{ "{:,.0f}".format(bilan.total_sorties).replace(",", " ") }} <span class="text-xs font-normal text-slate-400">FCFA</span>
+            </div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-mono">
+                Organisation : {{ "{:,.0f}".format(bilan.depenses_organisation).replace(",", " ") }} • Prestations : {{ "{:,.0f}".format(bilan.prestations_liees).replace(",", " ") }}
+            </div>
+        </div>
+
+        <div class="bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+            <div class="text-xs text-slate-500 dark:text-slate-400">Écart / Reliquat budget</div>
+            {% if bilan.ecart_budget < 0 %}
+            <div class="text-lg font-bold font-mono text-rose-600 dark:text-rose-400 mt-1">
+                {{ "{:,.0f}".format(bilan.ecart_budget).replace(",", " ") }} <span class="text-xs font-normal">FCFA (Dépassement)</span>
+            </div>
+            {% else %}
+            <div class="text-lg font-bold font-mono text-blue-900 dark:text-amber-400 mt-1">
+                {{ "{:,.0f}".format(bilan.ecart_budget).replace(",", " ") }} <span class="text-xs font-normal text-slate-400">FCFA</span>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Inscription et suivi des participants -->
+    <div class="bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm">
+        <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">Participants & Présences</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">{{ participations | length }} membre(s) inscrit(s)</p>
+            </div>
+
+            {% if role in ['admin', 'tresorier', 'secretaire'] and membres_a_inscrire %}
+            <form method="post" action="/evenements/{{ evenement.id }}/participations/ajouter" class="flex flex-wrap items-center gap-2">
+                <select name="membre_id" required
+                    class="bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-400">
+                    <option value="">-- Inscrire un membre actif --</option>
+                    {% for m in membres_a_inscrire %}
+                    <option value="{{ m.id }}">{{ m.matricule }} — {{ m.nom_complet }}</option>
+                    {% endfor %}
+                </select>
+
+                <select name="statut_presence"
+                    class="bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-400">
+                    <option value="confirme">Confirmé</option>
+                    <option value="present">Présent</option>
+                    <option value="absent">Absent</option>
+                </select>
+
+                <button type="submit"
+                    class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition">
+                    <i class="fa-solid fa-user-plus mr-1"></i> Inscrire
+                </button>
+            </form>
+            {% endif %}
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                    <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 text-slate-600 dark:text-slate-300">
+                        <th class="py-2.5 px-4 font-semibold">Membre</th>
+                        <th class="py-2.5 px-4 font-semibold">Matricule</th>
+                        <th class="py-2.5 px-4 font-semibold">Statut présence</th>
+                        <th class="py-2.5 px-4 font-semibold text-right">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                    {% for p in participations %}
+                    <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                        <td class="py-2.5 px-4 font-medium text-slate-900 dark:text-white">
+                            {{ p.membre.nom_complet if p.membre else 'Membre #' ~ p.membre_id }}
+                        </td>
+                        <td class="py-2.5 px-4 font-mono text-xs text-slate-500 dark:text-slate-400">
+                            {{ p.membre.matricule if p.membre else '-' }}
+                        </td>
+                        <td class="py-2.5 px-4">
+                            {% if role in ['admin', 'tresorier', 'secretaire'] %}
+                            <form method="post" action="/evenements/{{ evenement.id }}/participations/{{ p.id }}/presence" class="inline">
+                                <select name="statut_presence" onchange="this.form.submit()"
+                                    class="bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1 text-xs font-semibold
+                                    {% if p.statut_presence == 'present' %}text-emerald-600 dark:text-emerald-400
+                                    {% elif p.statut_presence == 'absent' %}text-rose-600 dark:text-rose-400
+                                    {% else %}text-amber-700 dark:text-amber-300{% endif %}">
+                                    <option value="confirme" {% if p.statut_presence == 'confirme' %}selected{% endif %}>Confirmé</option>
+                                    <option value="present" {% if p.statut_presence == 'present' %}selected{% endif %}>Présent</option>
+                                    <option value="absent" {% if p.statut_presence == 'absent' %}selected{% endif %}>Absent</option>
+                                </select>
+                            </form>
+                            {% else %}
+                            <span class="text-xs font-medium capitalize">{{ p.statut_presence }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-2.5 px-4 text-right">
+                            {% if role in ['admin', 'secretaire'] %}
+                            <form method="post" action="/evenements/{{ evenement.id }}/participations/{{ p.id }}/retirer" class="inline"
+                                onsubmit="return confirmerSuppressionPro(event, 'Retirer ce membre de l\'événement ?', 'Retirer le participant')">
+                                <button type="submit" title="Retirer"
+                                    class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10 transition">
+                                    <i class="fa-solid fa-user-minus text-xs"></i>
+                                </button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4" class="py-6 px-4 text-center text-slate-500 dark:text-slate-400">
+                            Aucun participant inscrit pour cet événement.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Tableau des dépenses d'organisation -->
+    <div class="bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm">
+        <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900 dark:text-white">Dépenses d'organisation enregistrées</h3>
+            <span class="text-xs font-mono text-slate-500 dark:text-slate-400">{{ depenses | length }} ligne(s)</span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                    <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 text-slate-600 dark:text-slate-300">
+                        <th class="py-3 px-4 font-semibold">Date</th>
+                        <th class="py-3 px-4 font-semibold">Libellé</th>
+                        <th class="py-3 px-4 font-semibold">Montant</th>
+                        <th class="py-3 px-4 font-semibold text-right">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                    {% for d in depenses %}
+                    <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                        <td class="py-3 px-4 font-mono text-xs text-slate-600 dark:text-slate-300">
+                            {{ d.date_depense.strftime('%d/%m/%Y') }}
+                        </td>
+                        <td class="py-3 px-4">
+                            <div class="font-medium text-slate-900 dark:text-white">{{ d.libelle }}</div>
+                            {% if d.notes %}
+                            <div class="text-xs text-slate-500 dark:text-slate-400">{{ d.notes }}</div>
+                            {% endif %}
+                        </td>
+                        <td class="py-3 px-4 font-mono font-semibold text-rose-600 dark:text-rose-400">
+                            {{ "{:,}".format(d.montant_fcfa).replace(",", " ") }} FCFA
+                        </td>
+                        <td class="py-3 px-4 text-right">
+                            {% if role in ['admin', 'tresorier'] %}
+                            <form action="/evenements/{{ evenement.id }}/depenses/{{ d.id }}/supprimer" method="post" class="inline"
+                                onsubmit="return confirmerSuppressionPro(event, 'Supprimer la dépense « {{ d.libelle | e }} » ?', 'Supprimer la dépense')">
+                                <button type="submit" title="Supprimer"
+                                    class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10 transition">
+                                    <i class="fa-solid fa-trash text-xs"></i>
+                                </button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4" class="py-8 px-4 text-center text-slate-500 dark:text-slate-400">
+                            Aucune dépense d'organisation enregistrée pour cet événement.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modale ajout dépense -->
+<div id="modalDepense" class="hidden fixed inset-0 bg-slate-950/60 dark:bg-black/70 flex items-center justify-center z-50 p-4">
+    <div class="bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-700 rounded-xl w-full max-w-md p-6 shadow-xl">
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-200 dark:border-slate-800">
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Nouvelle dépense d'événement</h3>
+            <button type="button" onclick="fermerModalDepense()" class="text-slate-400 hover:text-slate-700 dark:hover:text-white">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <form action="/evenements/{{ evenement.id }}/depenses/ajouter" method="post" class="space-y-4 text-sm">
+            <div>
+                <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Libellé *</label>
+                <input type="text" name="libelle" required placeholder="Ex. Location salle, sonorisation, eau"
+                    class="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-amber-400">
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Montant (FCFA) *</label>
+                    <input type="number" name="montant_fcfa" min="1" required
+                        class="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-amber-400">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Date</label>
+                    <input type="datetime-local" name="date_depense"
+                        class="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-amber-400">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Notes / Référence pièce</label>
+                <textarea name="notes" rows="2" placeholder="Reçu, fournisseur ou précision..."
+                    class="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-amber-400"></textarea>
+            </div>
+
+            <div class="flex justify-end gap-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <button type="button" onclick="fermerModalDepense()"
+                    class="px-4 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-white font-medium">
+                    Annuler
+                </button>
+                <button type="submit"
+                    class="px-4 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-blue-950 font-bold">
+                    Enregistrer
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function ouvrirModalDepense() {
+        document.getElementById('modalDepense').classList.remove('hidden');
+    }
+    function fermerModalDepense() {
+        document.getElementById('modalDepense').classList.add('hidden');
+    }
+    document.getElementById('modalDepense').addEventListener('click', function (e) {
+        if (e.target === this) {
+            fermerModalDepense();
+        }
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            fermerModalDepense();
+        }
+    });
+</script>
+{% endblock %}

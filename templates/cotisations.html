@@ -1,0 +1,330 @@
+{% extends "base.html" %}
+{% block title %}Cotisations - Mutuelle{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+    <div>
+        <h2 class="text-2xl font-bold text-blue-950 dark:text-white">Suivi des Cotisations</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-400">Enregistrement des versements, périodes et reçus</p>
+    </div>
+    <button onclick="document.getElementById('modalCotisation').classList.remove('hidden')"
+        class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1 rounded-lg text-sm font-medium flex items-center gap-2 shadow-sm transition">
+        <i class="fa-solid fa-plus"></i> Nouvelle Cotisation
+    </button>
+</div>
+
+<!-- Cartes KPI -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+    <div class="bg-white dark:bg-[#1e293b] p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Filtré</p>
+        <p class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{{ "{:,.0f}".format(stats.total_encaisse).replace(",", " ") }} FCFA</p>
+    </div>
+    <div class="bg-white dark:bg-[#1e293b] p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Mois en cours ({{ stats.mois_courant }})</p>
+        <p class="text-2xl font-bold text-indigo-600 dark:text-indigo-400 mt-1">{{ "{:,.0f}".format(stats.total_mois).replace(",", " ") }} FCFA</p>
+    </div>
+    <div class="bg-white dark:bg-[#1e293b] p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Nombre de Versements</p>
+        <p class="text-2xl font-bold text-slate-900 dark:text-white mt-1">{{ stats.nb_paiements }}</p>
+    </div>
+</div>
+
+<!-- Filtres & Export -->
+<form method="get" action="/cotisations" class="bg-white dark:bg-[#1e293b] p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm mb-6 flex flex-wrap gap-3 items-center">
+    <input type="text" name="q" value="{{ q }}" placeholder="Référence, matricule, nom, téléphone, observation..."
+        class="flex-1 min-w-[220px] bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-indigo-500">
+    <input type="text" name="periode" value="{{ periode }}" placeholder="Période (ex: 2026-11)"
+        class="w-40 bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-indigo-500">
+    <select name="type_cotisation" class="bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+        <option value="">Tous les types</option>
+        <option value="Adhésion" {% if type_cotisation == 'Adhésion' %}selected{% endif %}>Adhésion</option>
+        <option value="Mensuelle" {% if type_cotisation == 'Mensuelle' %}selected{% endif %}>Mensuelle</option>
+        <option value="Exceptionnelle" {% if type_cotisation == 'Exceptionnelle' %}selected{% endif %}>Exceptionnelle</option>
+    </select>
+    <button type="submit" class="bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+        <i class="fa-solid fa-magnifying-glass"></i> Filtrer
+    </button>
+    <a href="/cotisations/export-csv?q={{ q }}&periode={{ periode }}&type_cotisation={{ type_cotisation }}"
+        class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-sm font-medium inline-flex items-center gap-2 transition">
+        <i class="fa-solid fa-file-csv"></i> Export CSV
+    </a>
+    {% if q or periode or type_cotisation %}
+    <a href="/cotisations" class="px-3.5 py-2 rounded-lg text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 transition">
+        Réinitialiser
+    </a>
+    {% endif %}
+</form>
+
+<!-- Tableau isolé -->
+<div class="bg-white dark:bg-[#1e293b] rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+            <thead>
+                <tr class="bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800 text-xs uppercase tracking-wider">
+                    <th class="py-2 px-3">Référence</th>
+                    <th class="py-2 px-3">Adhérent</th>
+                    <th class="py-2 px-3">Type</th>
+                    <th class="py-2 px-3">Période</th>
+                    <th class="py-2 px-3">Montant</th>
+                    <th class="py-2 px-3">Mode</th>
+                    <th class="py-2 px-3">Observation</th>
+                    <th class="py-2 px-3">Date</th>
+                    <th class="py-2 px-3 text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                {% for c in cotisations %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                    <td class="py-2 px-3 font-mono text-indigo-600 dark:text-indigo-400 font-semibold whitespace-nowrap">
+                        <div>{{ c.reference }}</div>
+                        {% if c.evenement %}
+                        <a href="/evenements/{{ c.evenement.id }}/bilan"
+                            class="inline-flex items-center gap-1 mt-0.5 text-[11px] font-sans font-medium text-amber-700 dark:text-amber-300 hover:underline">
+                            <i class="fa-solid fa-calendar-days text-[10px]"></i> {{ c.evenement.titre }}
+                        </a>
+                        {% endif %}
+                    </td>
+                    <td class="py-2 px-3">
+                        <div class="font-medium text-slate-900 dark:text-white">{{ c.membre.nom_complet }}</div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400 font-mono">{{ c.membre.matricule }}</div>
+                    </td>
+                    <td class="py-2 px-3 text-slate-700 dark:text-slate-300">{{ c.type_cotisation }}</td>
+                    <td class="py-2 px-3 font-mono text-slate-700 dark:text-slate-300">{{ c.periode or '-' }}</td>
+                    <td class="py-2 px-3 font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">{{ "{:,.0f}".format(c.montant).replace(",", " ") }} F</td>
+                    <td class="py-2 px-3 text-slate-800 dark:text-slate-200 whitespace-nowrap">{{ c.mode_paiement }}</td>
+                    <td class="py-2 px-3 text-slate-600 dark:text-slate-400 max-w-[180px] truncate" title="{{ c.observation or '' }}">{{ c.observation or '-' }}</td>
+                    <td class="py-2 px-3 text-slate-600 dark:text-slate-400 whitespace-nowrap">{{ c.date_paiement }}</td>
+                    <td class="py-2 px-3 text-right whitespace-nowrap space-x-1.5">
+                        <a href="/cotisations/recu/{{ c.id }}" class="text-indigo-600 hover:text-indigo-500 dark:text-indigo-400 dark:hover:text-indigo-300 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Voir le reçu">
+                            <i class="fa-solid fa-receipt"></i>
+                        </a>
+                        <button type="button"
+                            data-id="{{ c.id }}"
+                            data-reference="{{ c.reference }}"
+                            data-membre-id="{{ c.membre_id }}"
+                            data-evenement-id="{{ c.evenement_id or '' }}"
+                            data-type="{{ c.type_cotisation }}"
+                            data-periode="{{ c.periode or '' }}"
+                            data-montant="{{ c.montant|int }}"
+                            data-mode="{{ c.mode_paiement }}"
+                            data-date="{{ c.date_paiement.isoformat() if c.date_paiement else '' }}"
+                            data-observation="{{ (c.observation or '')|e }}"
+                            onclick="ouvrirModalModifierCotisation(this)"
+                            class="text-amber-600 hover:text-amber-500 dark:text-amber-400 dark:hover:text-amber-300 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Modifier">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+                        <form method="post" action="/cotisations/supprimer/{{ c.id }}" class="inline"
+                            onsubmit="return confirmerSuppressionPro(event, 'Voulez-vous vraiment supprimer la cotisation {{ c.reference }} ({{ c.membre.nom_complet | replace("'", "\\'") }}) ? Cette action est irréversible.', 'Supprimer la cotisation')">
+                            <button type="submit" class="text-rose-600 hover:text-rose-500 dark:text-rose-400 dark:hover:text-rose-300 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Supprimer">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="9" class="py-8 text-center text-slate-500 dark:text-slate-400">Aucune cotisation enregistrée.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modale Ajout Cotisation -->
+<div id="modalCotisation" class="hidden fixed inset-0 bg-slate-950/60 dark:bg-black/70 flex items-center justify-center z-50 p-4">
+    <div class="bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-700 rounded-xl w-full max-w-lg p-6 shadow-xl">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white">Enregistrer une Cotisation</h3>
+            <button onclick="document.getElementById('modalCotisation').classList.add('hidden')" class="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <form method="post" action="/cotisations/ajouter" class="space-y-4 text-sm">
+            <div>
+                <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Adhérent actif *</label>
+                <select name="membre_id" required class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                    <option value="">-- Choisir un membre --</option>
+                    {% for m in membres %}
+                    <option value="{{ m.id }}">{{ m.matricule }} — {{ m.nom_complet }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Événement lié (optionnel)</label>
+                <select name="evenement_id" class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                    <option value="">-- Cotisation générale (aucun événement) --</option>
+                    {% for ev in evenements or [] %}
+                    <option value="{{ ev.id }}">{{ ev.titre }} ({{ ev.date_debut.strftime('%d/%m/%Y') }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Type *</label>
+                    <select name="type_cotisation" class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                        <option value="Mensuelle">Mensuelle</option>
+                        <option value="Adhésion">Adhésion</option>
+                        <option value="Exceptionnelle">Exceptionnelle</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Période (AAAA-MM)</label>
+                    <input type="text" name="periode" value="{{ stats.mois_courant }}" placeholder="2026-11"
+                        class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Montant (FCFA) *</label>
+                    <input type="number" name="montant" step="100" min="100" required placeholder="5000"
+                        class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Mode de paiement *</label>
+                    <select name="mode_paiement" class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                        <option value="Espèces">Espèces</option>
+                        <option value="Wave">Wave</option>
+                        <option value="Orange Money">Orange Money</option>
+                        <option value="MTN Mobile Money">MTN Mobile Money</option>
+                        <option value="Virement">Virement</option>
+                    </select>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Date de paiement</label>
+                    <input type="date" name="date_paiement" value="{{ today }}"
+                        class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Observation</label>
+                    <input type="text" name="observation" placeholder="Ex: Réf transaction..."
+                        class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <button type="button" onclick="document.getElementById('modalCotisation').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-white font-medium">Annuler</button>
+                <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-medium">Valider le versement</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modale Modifier Cotisation -->
+<div id="modalModifierCotisation" class="hidden fixed inset-0 bg-slate-950/60 dark:bg-black/70 flex items-center justify-center z-50 p-4">
+    <div class="bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-700 rounded-xl w-full max-w-lg p-6 shadow-xl">
+        <div class="flex justify-between items-center mb-4">
+            <div>
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white">Modifier la Cotisation</h3>
+                <p id="modCotisationRef" class="text-xs font-mono text-indigo-600 dark:text-indigo-400"></p>
+            </div>
+            <button onclick="document.getElementById('modalModifierCotisation').classList.add('hidden')" class="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <form id="formModifierCotisation" method="post" action="" class="space-y-4 text-sm">
+            <div>
+                <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Adhérent *</label>
+                <select id="modCotMembreId" name="membre_id" required class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                    {% for m in membres %}
+                    <option value="{{ m.id }}">{{ m.matricule }} — {{ m.nom_complet }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Événement lié (optionnel)</label>
+                <select id="modCotEvenementId" name="evenement_id" class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                    <option value="">-- Cotisation générale (aucun événement) --</option>
+                    {% for ev in evenements or [] %}
+                    <option value="{{ ev.id }}">{{ ev.titre }} ({{ ev.date_debut.strftime('%d/%m/%Y') }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Type *</label>
+                    <select id="modCotType" name="type_cotisation" class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                        <option value="Mensuelle">Mensuelle</option>
+                        <option value="Adhésion">Adhésion</option>
+                        <option value="Exceptionnelle">Exceptionnelle</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Période (AAAA-MM)</label>
+                    <input type="text" id="modCotPeriode" name="periode" placeholder="2026-11"
+                        class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Montant (FCFA) *</label>
+                    <input type="number" id="modCotMontant" name="montant" step="100" min="100" required
+                        class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Mode de paiement *</label>
+                    <select id="modCotMode" name="mode_paiement" class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                        <option value="Espèces">Espèces</option>
+                        <option value="Wave">Wave</option>
+                        <option value="Orange Money">Orange Money</option>
+                        <option value="MTN Mobile Money">MTN Mobile Money</option>
+                        <option value="Virement">Virement</option>
+                    </select>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Date de paiement</label>
+                    <input type="date" id="modCotDate" name="date_paiement"
+                        class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Observation</label>
+                    <input type="text" id="modCotObservation" name="observation"
+                        class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <button type="button" onclick="document.getElementById('modalModifierCotisation').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-white font-medium">Annuler</button>
+                <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-medium">Mettre à jour</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function ouvrirModalModifierCotisation(btn) {
+    const d = btn.dataset;
+    document.getElementById('modCotisationRef').textContent = d.reference;
+    document.getElementById('formModifierCotisation').action = `/cotisations/modifier/${d.id}`;
+    document.getElementById('modCotMembreId').value = d.membreId;
+    document.getElementById('modCotEvenementId').value = d.evenementId || '';
+    document.getElementById('modCotType').value = d.type;
+    document.getElementById('modCotPeriode').value = d.periode;
+    document.getElementById('modCotMontant').value = d.montant;
+    document.getElementById('modCotMode').value = d.mode;
+    document.getElementById('modCotDate').value = d.date;
+    document.getElementById('modCotObservation').value = d.observation;
+    document.getElementById('modalModifierCotisation').classList.remove('hidden');
+}
+
+['modalCotisation', 'modalModifierCotisation'].forEach(function (id) {
+    const el = document.getElementById(id);
+    if (el) {
+        el.addEventListener('click', function (e) {
+            if (e.target === this) {
+                this.classList.add('hidden');
+            }
+        });
+    }
+});
+
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+        document.getElementById('modalCotisation')?.classList.add('hidden');
+        document.getElementById('modalModifierCotisation')?.classList.add('hidden');
+    }
+});
+</script>
+{% endblock %}

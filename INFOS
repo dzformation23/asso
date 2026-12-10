@@ -1,0 +1,38 @@
+Sur votre page Espace Mutuelle, deux options de paiement sont proposées pour régler les cotisations en ligne. Voici comment chacune fonctionne, leurs différences et le point technique à corriger sur votre environnement local :
+
+1. Payer par Mobile Money / Carte (Automatique) — via CinetPay
+C'est le mode de paiement entièrement automatisé qui gère tous les opérateurs (Orange Money, MTN MoMo, Moov Money, Wave) ainsi que les cartes bancaires (Visa, Mastercard).
+
+Comment ça fonctionne pour l'adhérent :
+
+Il renseigne son matricule, le type de cotisation, la période et le montant.
+
+En cliquant sur le bouton violet, il est redirigé vers le guichet sécurisé CinetPay.
+
+Il choisit son opérateur ou saisit sa carte, valide le paiement sur son téléphone.
+
+Validation automatique : Dès que le paiement réussit, CinetPay envoie une notification serveur (appelée Webhook ou IPN) à votre application FastAPI. La cotisation est enregistrée toute seule dans la base de données et le reçu PDF est généré automatiquement sans intervention d'un administrateur.
+
+État actuel sur votre page : L'alerte en haut (Les clés API CinetPay ne sont pas encore configurées / ?erreur=config_cinetpay) indique que vos identifiants API Key et Site ID CinetPay ne sont pas encore renseignés dans votre fichier .env ou les paramètres de l'application. Tant qu'ils manquent, ce bouton renverra cette erreur.
+
+2. Payer directement avec Wave Business
+C'est une passerelle directe vers le lien marchand Wave Business de la mutuelle, utile comme alternative rapide (et souvent avec des frais réduits pour l'adhérent).
+
+Comment ça fonctionne pour l'adhérent :
+
+En cliquant sur le bouton bleu, l'adhérent est redirigé directement vers votre lien de paiement marchand Wave (sur mobile, cela ouvre directement l'application Wave avec le montant pré-rempli si le lien est configuré ainsi).
+
+Il valide le transfert avec son code secret Wave.
+
+Validation (Selon votre configuration backend) :
+
+Si c'est un simple lien marchand Wave ([pay.wave.com/](https://pay.wave.com/)...) : Le paiement arrive sur le compte Wave de la mutuelle, mais l'application ne reçoit pas de confirmation automatique en temps réel. L'adhérent doit généralement soumettre sa référence de transaction ou le trésorier doit valider manuellement la cotisation dans le tableau de bord avant que le reçu ne soit émis.
+
+Si vous avez connecté l'API Wave Checkout : Le fonctionnement devient automatique comme CinetPay grâce au webhook Wave.
+
+Tableau récapitulatif
+Critère	Mobile Money / Carte (CinetPay)	Wave Business Direct
+Moyens acceptés	Orange, MTN, Moov, Wave, Visa/Mastercard	Uniquement compte Wave
+Validation	100 % Automatique (Webhook API)	Souvent manuelle (sauf si API Wave intégrée)
+Reçu de paiement	Généré instantanément	Après vérification du trésorier (si lien simple)
+Configuration requise	Clés API CinetPay (API_KEY + SITE_ID)	Lien marchand Wave Business

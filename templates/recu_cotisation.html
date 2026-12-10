@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Reçu {{ cotisation.reference }}{% endblock %}
+
+{% block content %}
+<style>
+    @media print {
+        body {
+            background: #ffffff !important;
+            color: #0f172a !important;
+        }
+        .recu-card {
+            box-shadow: none !important;
+            border: 1px solid #cbd5e1 !important;
+            background: #ffffff !important;
+            color: #0f172a !important;
+            max-width: 100% !important;
+            padding: 24px !important;
+        }
+        .recu-montant-box {
+            background: #f8fafc !important;
+            border: 1px solid #cbd5e1 !important;
+        }
+    }
+</style>
+
+<div class="recu-card max-w-xl mx-auto bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-700 rounded-xl p-8 shadow-sm">
+    <div class="flex justify-between items-start border-b border-slate-200 dark:border-slate-800 pb-5 mb-6">
+        <div>
+            <p class="text-xs uppercase tracking-wider text-indigo-600 dark:text-indigo-400 font-semibold">Reçu Officiel de Cotisation</p>
+            <h2 class="text-2xl font-bold text-slate-900 dark:text-white font-mono mt-1">{{ cotisation.reference }}</h2>
+        </div>
+
+        <div class="print:hidden flex items-center gap-2">
+            <button type="button" onclick="window.print()" class="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 px-3.5 py-2 rounded-lg text-sm font-medium transition">
+                <i class="fa-solid fa-print mr-1"></i> Imprimer
+            </button>
+
+            <!-- Option A : déclenche l'impression/enregistrement PDF du navigateur -->
+            <button type="button" onclick="window.print()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3.5 py-2 rounded-lg text-sm font-medium transition">
+                <i class="fa-solid fa-file-pdf mr-1"></i> Enregistrer PDF
+            </button>
+
+            <!-- Option B (décommentez si vous utilisez une route serveur dédiée) :
+            <a href="/cotisations/{{ cotisation.id }}/pdf" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3.5 py-2 rounded-lg text-sm font-medium transition inline-flex items-center">
+                <i class="fa-solid fa-file-pdf mr-1"></i> Télécharger PDF
+            </a>
+            -->
+        </div>
+    </div>
+
+    <div class="space-y-3 text-sm mb-6">
+        <div class="flex justify-between gap-4">
+            <span class="text-slate-500 dark:text-slate-400">Adhérent :</span>
+            <span class="font-semibold text-slate-900 dark:text-white text-right">{{ cotisation.membre.nom_complet }}</span>
+        </div>
+        <div class="flex justify-between gap-4">
+            <span class="text-slate-500 dark:text-slate-400">Matricule :</span>
+            <span class="font-mono text-indigo-600 dark:text-indigo-400">{{ cotisation.membre.matricule }}</span>
+        </div>
+        <div class="flex justify-between gap-4">
+            <span class="text-slate-500 dark:text-slate-400">Téléphone :</span>
+            <span class="text-slate-800 dark:text-slate-200">{{ cotisation.membre.telephone }}</span>
+        </div>
+        <div class="flex justify-between gap-4">
+            <span class="text-slate-500 dark:text-slate-400">Type :</span>
+            <span class="text-slate-800 dark:text-slate-200">{{ cotisation.type_cotisation }}</span>
+        </div>
+        <div class="flex justify-between gap-4">
+            <span class="text-slate-500 dark:text-slate-400">Période :</span>
+            <span class="font-mono text-slate-800 dark:text-slate-200">{{ cotisation.periode or '-' }}</span>
+        </div>
+        <div class="flex justify-between gap-4">
+            <span class="text-slate-500 dark:text-slate-400">Mode de paiement :</span>
+            <span class="text-slate-800 dark:text-slate-200">{{ cotisation.mode_paiement }}</span>
+        </div>
+        <div class="flex justify-between gap-4">
+            <span class="text-slate-500 dark:text-slate-400">Date de paiement :</span>
+            <span class="text-slate-800 dark:text-slate-200">{{ cotisation.date_paiement }}</span>
+        </div>
+        {% if cotisation.observation %}
+        <div class="flex justify-between gap-4">
+            <span class="text-slate-500 dark:text-slate-400">Observation :</span>
+            <span class="text-slate-700 dark:text-slate-300 text-right">{{ cotisation.observation }}</span>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="recu-montant-box bg-slate-50 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex justify-between items-center mb-6">
+        <span class="text-slate-600 dark:text-slate-400 text-xs sm:text-sm uppercase font-semibold">Montant encaissé</span>
+        <span class="text-2xl font-bold text-emerald-600 dark:text-emerald-400">{{ "{:,.0f}".format(cotisation.montant).replace(",", " ") }} FCFA</span>
+    </div>
+
+    <a href="/cotisations" class="print:hidden inline-flex items-center gap-2 text-sm text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition">
+        <i class="fa-solid fa-arrow-left"></i> Retour aux cotisations
+    </a>
+</div>
+{% endblock %}

@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}Mon Profil - MutuellePro{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+    <div>
+        <h2 class="text-2xl font-bold text-blue-950 dark:text-white">Mon Profil</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-400">Informations de votre compte, photo de profil et changement de mot de passe</p>
+    </div>
+    <a href="/dashboard"
+        class="bg-slate-200 hover:bg-slate-300 text-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-white px-4 py-2 rounded-lg text-sm font-medium inline-flex items-center gap-2 transition">
+        <i class="fa-solid fa-arrow-left"></i> Retour au tableau de bord
+    </a>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Carte résumé du compte + Photo de profil -->
+    <div class="bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-sm">
+        <form method="post" action="/profil/photo" enctype="multipart/form-data">
+            <div class="flex items-center gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
+                <div class="relative group shrink-0">
+                    {% if utilisateur and utilisateur.photo_url %}
+                        <img id="avatar-preview"
+                             src="{{ utilisateur.photo_url }}"
+                             alt="Photo de profil de {{ utilisateur.nom_complet }}"
+                             class="w-16 h-16 rounded-xl object-cover border border-amber-400/50 bg-slate-100 dark:bg-slate-800">
+                    {% else %}
+                        <img id="avatar-preview"
+                             src=""
+                             alt="Aperçu photo de profil"
+                             class="hidden w-16 h-16 rounded-xl object-cover border border-amber-400/50 bg-slate-100 dark:bg-slate-800">
+                        <div id="avatar-fallback"
+                             class="w-16 h-16 rounded-xl bg-blue-900 dark:bg-slate-700 text-amber-400 flex items-center justify-center border border-amber-400/40 text-xl">
+                            <i class="fa-solid fa-user"></i>
+                        </div>
+                    {% endif %}
+
+                    <label for="photo-input"
+                           title="Choisir une photo"
+                           class="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center cursor-pointer shadow transition">
+                        <i class="fa-solid fa-camera text-xs"></i>
+                    </label>
+                    <input id="photo-input"
+                           type="file"
+                           name="photo_profil"
+                           accept="image/png,image/jpeg,image/webp"
+                           class="hidden">
+                </div>
+
+                <div class="min-w-0 flex-1">
+                    <h3 class="text-base font-bold text-slate-900 dark:text-white truncate">
+                        {{ utilisateur.nom_complet if utilisateur else 'Utilisateur' }}
+                    </h3>
+                    <p class="text-xs font-mono text-indigo-600 dark:text-indigo-400 truncate mt-0.5">
+                        {{ utilisateur.identifiant if utilisateur else '' }}
+                    </p>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                        JPG, PNG ou WebP (max. 2 Mo)
+                    </p>
+                </div>
+            </div>
+
+            <div id="photo-submit-bar" class="hidden mt-3 flex justify-end">
+                <button type="submit"
+                    class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-upload"></i> Enregistrer la photo
+                </button>
+            </div>
+        </form>
+
+        <div class="space-y-3 text-sm pt-4">
+            <div class="flex justify-between items-center">
+                <span class="text-slate-500 dark:text-slate-400">Rôle :</span>
+                <span class="font-mono text-xs px-2 py-0.5 rounded bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 font-semibold">
+                    {{ utilisateur.role if utilisateur else '-' }}
+                </span>
+            </div>
+            <div class="flex justify-between items-center">
+                <span class="text-slate-500 dark:text-slate-400">État du compte :</span>
+                {% if utilisateur and utilisateur.actif %}
+                <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20">
+                    Actif
+                </span>
+                {% else %}
+                <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-700 border border-rose-200 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/20">
+                    Inactif
+                </span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Formulaire de changement de mot de passe -->
+    <div class="lg:col-span-2 bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-sm">
+        <h3 class="text-base font-bold text-slate-900 dark:text-white mb-4">Changer mon mot de passe</h3>
+
+        <form method="post" action="/profil/mot-de-passe" class="space-y-4 text-sm">
+            <div>
+                <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Ancien mot de passe *</label>
+                <input type="password" name="ancien_mot_de_passe" required placeholder="••••••••"
+                    class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3.5 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Nouveau mot de passe *</label>
+                    <input type="password" name="nouveau_mot_de_passe" required minlength="6" placeholder="Min. 6 caractères"
+                        class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3.5 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                </div>
+
+                <div>
+                    <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Confirmer le nouveau mot de passe *</label>
+                    <input type="password" name="confirmation_mot_de_passe" required minlength="6" placeholder="Répéter le mot de passe"
+                        class="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3.5 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                </div>
+            </div>
+
+            <div class="flex justify-end pt-3 border-t border-slate-200 dark:border-slate-800">
+                <button type="submit"
+                    class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg font-medium inline-flex items-center gap-2 transition">
+                    <i class="fa-solid fa-key"></i> Mettre à jour le mot de passe
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const input = document.getElementById("photo-input");
+    const preview = document.getElementById("avatar-preview");
+    const fallback = document.getElementById("avatar-fallback");
+    const submitBar = document.getElementById("photo-submit-bar");
+
+    if (!input || !preview) return;
+
+    input.addEventListener("change", () => {
+        const file = input.files && input.files[0];
+        if (!file) return;
+
+        const maxSize = 2 * 1024 * 1024; // 2 Mo
+        if (file.size > maxSize) {
+            alert("La photo ne doit pas dépasser 2 Mo.");
+            input.value = "";
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            preview.src = e.target.result;
+            preview.classList.remove("hidden");
+            if (fallback) fallback.classList.add("hidden");
+            if (submitBar) submitBar.classList.remove("hidden");
+        };
+        reader.readAsDataURL(file);
+    });
+});
+</script>
+{% endblock %}

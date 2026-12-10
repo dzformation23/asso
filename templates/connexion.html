@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Connexion — Espace Mutuelle</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                        serif: ['Cormorant Garamond', 'serif'],
+                    },
+                    colors: {
+                        ivory: '#faf8f5',
+                        navy: '#0f172a',
+                        gold: '#c59b27',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @keyframes slowZoom {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.06); }
+        }
+        .animate-bg {
+            animation: slowZoom 24s ease-in-out infinite alternate;
+        }
+        .gold-text {
+            background: linear-gradient(135deg, #f3d27a 0%, #d4af37 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body class="bg-ivory text-navy min-h-screen flex antialiased selection:bg-amber-200 selection:text-navy">
+
+    <!-- COLONNE GAUCHE : Visuel & Identité -->
+    <div class="hidden lg:flex lg:w-7/12 relative overflow-hidden bg-navy items-end p-14">
+        <img 
+            src="https://images.unsplash.com/photo-1557050543-4d5f4e07ef46?q=80&w=2000&auto=format&fit=crop" 
+            alt="Solidarité et Stabilité" 
+            class="absolute inset-0 w-full h-full object-cover opacity-55 animate-bg"
+        >
+        <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-indigo-950/25"></div>
+
+        <!-- Badge supérieur -->
+        <div class="absolute top-10 left-14 flex items-center gap-3 bg-white/10 backdrop-blur-md border border-white/20 px-4 py-2 rounded-full">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span class="text-[11px] font-semibold tracking-[0.18em] text-amber-200 uppercase">Portail Mutuelle • Accès Sécurisé</span>
+        </div>
+
+        <!-- Texte éditorial -->
+        <div class="relative z-10 max-w-xl text-white">
+            <div class="flex items-center gap-3 text-amber-300 text-xs font-semibold tracking-[0.2em] uppercase mb-4">
+                <span class="h-[1px] w-8 bg-amber-300/70"></span>
+                <span>Solidarité • Transparence • Confiance</span>
+            </div>
+
+            <h1 class="font-serif text-5xl xl:text-6xl font-bold leading-[1.08] mb-5">
+                Gérez votre mutuelle avec <span class="gold-text italic">clarté et sérénité</span>.
+            </h1>
+
+            <p class="text-slate-200 text-base leading-relaxed mb-10 max-w-lg">
+                Accédez facilement à vos cotisations, suivez les opérations et réglez vos contributions en toute simplicité.
+            </p>
+
+            <div class="grid grid-cols-3 gap-6 pt-6 border-t border-white/15">
+                <div>
+                    <p class="font-serif text-3xl font-bold gold-text">100%</p>
+                    <p class="text-xs text-slate-300 mt-1">Suivi transparent</p>
+                </div>
+                <div>
+                    <p class="font-serif text-3xl font-bold text-white">24/7</p>
+                    <p class="text-xs text-slate-300 mt-1">Accès en ligne</p>
+                </div>
+                <div>
+                    <p class="font-serif text-3xl font-bold text-amber-300">Rapide</p>
+                    <p class="text-xs text-slate-300 mt-1">Paiement simplifié</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- COLONNE DROITE : Formulaire Clair & Élégant -->
+    <div class="w-full lg:w-5/12 flex flex-col justify-between p-6 sm:p-12 lg:p-14 bg-ivory relative overflow-hidden">
+        <!-- Touches lumineuses douces en arrière-plan -->
+        <div class="absolute -top-28 -right-28 w-72 h-72 bg-amber-200/40 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute bottom-0 -left-24 w-72 h-72 bg-indigo-100/70 rounded-full blur-3xl pointer-events-none"></div>
+
+        <!-- En-tête Marque -->
+        <div class="relative z-10 flex items-center justify-between">
+            <div class="flex items-center gap-3.5">
+                <div class="w-12 h-12 rounded-2xl bg-navy flex items-center justify-center shadow-md shadow-slate-900/10 border border-amber-500/30">
+                    <i class="fa-solid fa-crown text-amber-400 text-base"></i>
+                </div>
+                <div>
+                    <span class="font-serif text-2xl font-bold tracking-wide text-navy block leading-none">Espace Mutuelle</span>
+                    <span class="text-[11px] uppercase tracking-[0.16em] text-amber-700 font-semibold">Portail Membres & Gestion</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Carte Formulaire -->
+        <div class="relative z-10 my-auto py-8 max-w-md w-full mx-auto">
+            <div class="bg-white border border-stone-200/90 shadow-[0_20px_50px_-20px_rgba(15,23,42,0.12)] rounded-3xl p-7 sm:p-9">
+                <div class="mb-7">
+                    <p class="text-[11px] uppercase tracking-[0.2em] text-amber-700 font-semibold mb-2">Connexion</p>
+                    <h2 class="font-serif text-4xl font-bold text-navy leading-tight">Bon retour</h2>
+                    <p class="text-slate-500 text-sm mt-1.5">
+                        Entrez vos identifiants pour ouvrir votre session.
+                    </p>
+                </div>
+
+                {% set erreur_code = erreur or request.query_params.get('erreur') %}
+                    {% if erreur_code %}
+                    <div class="mb-6 flex items-center gap-3 bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-2xl text-sm">
+                        <i class="fa-solid fa-circle-exclamation text-rose-500"></i>
+                        <span>
+                            {% if erreur_code == 'champs' %}
+                                Veuillez remplir tous les champs obligatoires.
+                            {% elif erreur_code == 'identifiants' %}
+                                Identifiant ou mot de passe incorrect.
+                            {% else %}
+                                {{ erreur_code }}
+                            {% endif %}
+                        </span>
+                    </div>
+                    {% endif %}
+
+                <form action="/connexion" method="POST" class="space-y-5">
+                    <div>
+                        <label for="identifiant" class="block text-xs uppercase tracking-wider font-semibold text-slate-700 mb-2">
+                            Identifiant ou Email
+                        </label>
+                        <div class="relative group">
+                            <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-amber-600 transition-colors">
+                                <i class="fa-regular fa-user text-sm"></i>
+                            </div>
+                            <input 
+                                type="text" 
+                                id="identifiant" 
+                                name="identifiant" 
+                                required
+                                autocomplete="username"
+                                placeholder="nom.prenom@mutuelle.ci"
+                                class="w-full pl-11 pr-4 py-3.5 bg-stone-50/80 border border-stone-200 rounded-2xl text-navy placeholder-slate-400 text-sm focus:bg-white focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10 transition-all"
+                            >
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <label for="mot_de_passe" class="block text-xs uppercase tracking-wider font-semibold text-slate-700">
+                                Mot de passe
+                            </label>
+                            <a href="#" class="text-xs font-medium text-amber-700 hover:text-amber-800 transition-colors">
+                                Mot de passe oublié ?
+                            </a>
+                        </div>
+                        <div class="relative group">
+                            <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-amber-600 transition-colors">
+                                <i class="fa-solid fa-key text-sm"></i>
+                            </div>
+                            <input 
+                                type="password" 
+                                id="mot_de_passe" 
+                                name="mot_de_passe" 
+                                required
+                                autocomplete="current-password"
+                                placeholder="••••••••••••"
+                                class="w-full pl-11 pr-12 py-3.5 bg-stone-50/80 border border-stone-200 rounded-2xl text-navy placeholder-slate-400 text-sm focus:bg-white focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10 transition-all"
+                            >
+                            <button 
+                                type="button" 
+                                onclick="togglePassword()"
+                                aria-label="Afficher ou masquer le mot de passe"
+                                class="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-400 hover:text-navy transition-colors"
+                            >
+                                <i id="eye-icon" class="fa-regular fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-1">
+                        <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                            <input type="checkbox" name="remember" class="w-4 h-4 rounded border-stone-300 text-navy focus:ring-amber-500/25">
+                            <span class="text-xs text-slate-600">Rester connecté</span>
+                        </label>
+                    </div>
+
+                    <!-- Bouton principal -->
+                    <button 
+                        type="submit" 
+                        class="w-full py-3.5 px-6 bg-navy hover:bg-slate-800 text-white font-semibold text-sm tracking-wide rounded-2xl shadow-lg shadow-slate-900/15 active:scale-[0.99] transition-all flex items-center justify-center gap-2.5 group"
+                    >
+                        <span>Se connecter</span>
+                        <i class="fa-solid fa-arrow-right-long text-xs text-amber-400 group-hover:translate-x-1 transition-transform"></i>
+                    </button>
+
+                    <!-- Bouton de paiement conservé -->
+                    <div class="pt-4 mt-4 border-t border-stone-100">
+                        <a 
+                            href="/paiement" 
+                            class="w-full py-3 px-5 bg-amber-50/80 hover:bg-amber-100/80 border border-amber-300/70 text-amber-900 font-semibold text-xs sm:text-sm rounded-2xl transition-all flex items-center justify-center gap-2.5 group"
+                        >
+                            <i class="fa-solid fa-wallet text-amber-600"></i>
+                            <span>Effectuer un paiement / Cotisation</span>
+                            <i class="fa-solid fa-arrow-up-right-from-square text-[11px] text-amber-700/80 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform"></i>
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Pied de page -->
+        <div class="relative z-10 pt-5 border-t border-stone-200/80 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+            <span>© 2026 Espace Mutuelle</span>
+            <span class="flex items-center gap-1.5 text-emerald-700 font-medium">
+                <i class="fa-solid fa-lock text-[10px]"></i> Connexion sécurisée
+            </span>
+        </div>
+    </div>
+
+    <script>
+       function togglePassword() {
+            const input = document.getElementById('mot_de_passe');
+            const icon = document.getElementById('eye-icon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.classList.remove('fa-eye');
+                icon.classList.add('fa-eye-slash');
+            } else {
+                input.type = 'password';
+                icon.classList.remove('fa-eye-slash');
+                icon.classList.add('fa-eye');
+            }
+        }
+    </script>
+</body>
+</html>

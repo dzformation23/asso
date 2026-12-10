@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDR — MutuellePro</title>
+<style>
+:root{--navy:#102a56;--blue:#1d4ed8;--gold:#f2bd35;--ink:#172033;--muted:#596579;--line:#dce3ed;--pale:#f4f7fb;--green:#14804a;--red:#b42318}
+*{box-sizing:border-box}body{margin:0;background:#eef2f7;color:var(--ink);font:15px/1.55 "Segoe UI",Arial,sans-serif}
+.page{max-width:1080px;margin:28px auto;background:#fff;padding:50px 62px;box-shadow:0 12px 40px #17345a18}
+h1,h2,h3{line-height:1.25;color:var(--navy)}h1{font-size:38px;margin:12px 0}h2{font-size:24px;margin:38px 0 12px;border-bottom:2px solid var(--gold);padding-bottom:8px}h3{font-size:17px;margin:22px 0 8px}
+p{margin:7px 0 13px}.subtitle{color:var(--muted);font-size:18px}.tag{display:inline-block;background:#fff3c9;color:#634900;padding:4px 11px;border-radius:20px;font-size:13px;font-weight:700}
+.cover{padding:42px;border-radius:20px;background:linear-gradient(135deg,#102a56,#1e4b83);color:#fff}.cover h1,.cover h2{color:#fff;border:0}.cover p{color:#e0eaf7}
+.meta{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:28px}.meta div{border:1px solid #ffffff38;border-radius:10px;padding:12px}.meta strong{display:block;color:#fff}.meta span{color:#cfdbed;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:15px 0}.card{padding:15px;border:1px solid var(--line);border-radius:12px;background:#fff}.card strong{color:var(--navy)}
+.note{padding:14px 18px;border-left:4px solid var(--blue);background:#eff6ff;border-radius:6px;margin:18px 0}.warn{border-left-color:#d39700;background:#fff8df}.good{border-left-color:var(--green);background:#edf9f1}.risk{border-left-color:var(--red);background:#fff1f0}
+table{width:100%;border-collapse:collapse;margin:15px 0;font-size:13px}th,td{border:1px solid var(--line);padding:9px;text-align:left;vertical-align:top}th{background:var(--pale);color:var(--navy)}
+ul,ol{padding-left:24px}li{margin:5px 0}.small{font-size:12px;color:var(--muted)}code{background:#edf2f7;padding:1px 4px;border-radius:4px}.status{font-weight:700}.done{color:var(--green)}.todo{color:#a76b00}
+.footer{margin-top:42px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}.print{position:fixed;right:20px;bottom:20px;border:0;border-radius:999px;background:var(--blue);color:#fff;padding:13px 18px;font-weight:700;box-shadow:0 4px 15px #0003;cursor:pointer}
+@media(max-width:700px){.page{margin:0;padding:24px 20px}.grid,.meta{grid-template-columns:1fr}h1{font-size:30px}}
+@media print{body{background:#fff}.page{margin:0;max-width:none;padding:15mm;box-shadow:none}.print{display:none}h2{break-after:avoid}.card,table{break-inside:avoid}}
+</style>
+</head>
+<body>
+<button class="print" onclick="window.print()">Imprimer / Enregistrer en PDF</button>
+<main class="page">
+<section class="cover">
+  <span class="tag">PDR — DOCUMENT PRODUIT</span>
+  <h1>MutuellePro</h1>
+  <p class="subtitle">Plateforme de gestion des adhérents, cotisations, prestations, caisse, événements et paiements en ligne</p>
+  <div class="meta">
+    <div><strong>Version</strong><span>1.0 — état observé</span></div>
+    <div><strong>Date</strong><span>7 décembre 2026</span></div>
+    <div><strong>Statut</strong><span>Application existante à formaliser</span></div>
+  </div>
+</section>
+
+<h2>1. Résumé exécutif</h2>
+<p>MutuellePro est une application web interne destinée aux mutuelles pour centraliser les informations des adhérents et suivre leurs activités financières et sociales. Elle couvre l’authentification, la gestion des membres et ayants droit, les cotisations, les prestations, la caisse, les événements et les paiements en ligne.</p>
+<div class="note good"><strong>Objectif principal :</strong> fournir aux dirigeants et agents une information consolidée, traçable et cohérente pour gérer les membres, encaisser les cotisations, verser les aides et produire les justificatifs.</div>
+
+<h2>2. Contexte et objectifs</h2>
+<div class="grid">
+  <div class="card"><strong>Contexte actuel</strong><br>Les opérations sont actuellement dispersées entre registres, fichiers et échanges informels. MutuellePro apporte une base unique et des vues synthétiques.</div>
+  <div class="card"><strong>Objectifs métier</strong><br>Fiabiliser les dossiers membres, accélérer l’encaissement, suivre les aides, sécuriser les rôles et faciliter les exports comptables.</div>
+  <div class="card"><strong>Objectifs utilisateurs</strong><br>Réduire les saisies répétées, retrouver rapidement un adhérent, consulter les soldes et télécharger les reçus.</div>
+  <div class="card"><strong>Objectifs techniques</strong><br>Proposer une application Python/FastAPI légère, déployable localement ou sur hébergement WSGI, avec SQLite et interfaces Jinja.</div>
+</div>
+
+<h2>3. Périmètre</h2>
+<h3>Inclus dans le produit</h3>
+<ul>
+  <li>Connexion sécurisée par session, profils utilisateurs et gestion des rôles.</li>
+  <li>Répertoire des membres, ayants droit, statuts et informations personnelles.</li>
+  <li>Cotisations, périodes, modes de paiement, reçus HTML/PDF et exports CSV.</li>
+  <li>Prestations sociales : demande, validation, statut et versement.</li>
+  <li>Caisse : entrées, sorties, soldes, filtres, justificatifs et mouvements automatiques.</li>
+  <li>Événements : planning, participation, présence, bilan et dépenses.</li>
+  <li>Tableau de bord : indicateurs, répartitions et dernières opérations.</li>
+  <li>Paiements CinetPay et lien marchand Wave Business.</li>
+  <li>Paramètres administrateur, comptes, passerelles de paiement et journal d’audit.</li>
+</ul>
+<h3>Exclus ou non automatisés</h3>
+<ul>
+  <li>Consolidation comptable complète, grand livre et bilan comptable certifié.</li>
+  <li>Gestion fiscale, déclarations sociales ou édition de documents juridiques.</li>
+  <li>SMS/email automatisés, notifications push et application mobile native.</li>
+  <li>Synchronisation multi-agences ou réplication automatique de base.</li>
+</ul>
+
+<h2>4. Utilisateurs et rôles</h2>
+<table>
+<thead><tr><th>Rôle</th><th>Responsabilité</th><th>Droits principaux</th></tr></thead>
+<tbody>
+<tr><td><strong>Administrateur</strong></td><td>Direction fonctionnelle et sécurité</td><td>Accès complet, comptes, rôles, paramètres, paiements, journaux</td></tr>
+<tr><td><strong>Trésorier</strong></td><td>Activités financières</td><td>Dashboard, cotisations, caisse, prestations</td></tr>
+<tr><td><strong>Secrétaire</strong></td><td>Suivi des membres et activités</td><td>Dashboard, membres, événements</td></tr>
+<tr><td><strong>Lecteur</strong></td><td>Consultation</td><td>Pages autorisées en lecture uniquement</td></tr>
+</tbody>
+</table>
+<div class="note">Le rôle administrateur reste autorisé sur l’ensemble des routes. Toute modification sensible devrait être précédée d’une confirmation et tracée dans le journal.</div>
+
+<h2>5. Parcours utilisateurs</h2>
+<h3>PU-01 — Connexion et navigation</h3>
+<ol>
+  <li>L’utilisateur ouvre la connexion et saisit son identifiant et mot de passe.</li>
+  <li>Le système vérifie le compte, son état actif et son mot de passe.</li>
+  <li>Une session est créée et l’utilisateur est redirigé vers le tableau de bord.</li>
+  <li>Le menu propose uniquement les fonctionnalités compatibles avec son rôle.</li>
+</ol>
+<h3>PU-02 — Enregistrement d’un membre</h3>
+<ol>
+  <li>Un utilisateur habilité saisit les informations obligatoires : nom, prénoms, sexe, téléphone.</li>
+  <li>Le système génère un matricule unique.</li>
+  <li>Le dossier peut être complété par les ayants droit, coordonnées et notes.</li>
+  <li>La fiche devient consultable, modifiable ou supprimable selon son historique.</li>
+</ol>
+<h3>PU-03 — Paiement d’une cotisation</h3>
+<ol>
+  <li>L’adhérent saisit son matricule, type, période et montant.</li>
+  <li>Le système vérifie que le membre existe et est actif.</li>
+  <li>CinetPay crée une transaction sécurisée; Wave redirige vers le lien marchand.</li>
+  <li>Pour CinetPay, le webhook ou le retour vérifie le paiement puis crée la cotisation et l’entrée de caisse de manière idempotente.</li>
+  <li>L’application affiche le reçu final et permet son téléchargement.</li>
+</ol>
+
+<h2>6. Exigences fonctionnelles</h2>
+<table>
+<thead><tr><th>ID</th><th>Exigence</th><th>Priorité</th><th>Statut observé</th></tr></thead>
+<tbody>
+<tr><td>RF-01</td><td>Authentifier un utilisateur et conserver une session active.</td><td>Must</td><td class="status done">Présent</td></tr>
+<tr><td>RF-02</td><td>Limiter les modules et actions selon quatre rôles.</td><td>Must</td><td class="status done">Présent</td></tr>
+<tr><td>RF-03</td><td>Créer, modifier, rechercher, filtrer et exporter les membres.</td><td>Must</td><td class="status done">Présent</td></tr>
+<tr><td>RF-04</td><td>Gérer les ayants droit associés à un membre.</td><td>Must</td><td class="status done">Présent</td></tr>
+<tr><td>RF-05</td><td>Créer une cotisation liée à un membre et produire un reçu.</td><td>Must</td><td class="status done">Présent</td></tr>
+<tr><td>RF-06</td><td>Exporter les cotisations, membres et mouvements selon les filtres.</td><td>Should</td><td class="status done">Présent</td></tr>
+<tr><td>RF-07</td><td>Créer une prestation, suivre son statut et empêcher les incohérences de caisse.</td><td>Must</td><td class="status done">Présent</td></tr>
+<tr><td>RF-08</td><td>Tenir un journal des entrées/sorties avec filtres et soldes.</td><td>Must</td><td class="status done">Présent</td></tr>
+<tr><td>RF-09</td><td>Synchroniser automatiquement les cotisations et prestations vers la caisse.</td><td>Must</td><td class="status done">Présent</td></tr>
+<tr><td>RF-10</td><td>Planifier des événements, gérer inscriptions, présences et dépenses.</td><td>Should</td><td class="status done">Présent</td></tr>
+<tr><td>RF-11</td><td>Afficher les indicateurs consolidés du tableau de bord.</td><td>Should</td><td class="status done">Présent</td></tr>
+<tr><td>RF-12</td><td>Configurer CinetPay/Wave et gérer les comptes utilisateurs.</td><td>Must</td><td class="status done">Présent</td></tr>
+<tr><td>RF-13</td><td>Tracer les actions sensibles dans un journal d’audit consultable.</td><td>Should</td><td class="status done">Présent</td></tr>
+<tr><td>RF-14</td><td>Exiger des identifiants de production propres et remplacer ceux de démonstration.</td><td>Must</td><td class="status todo">À sécuriser</td></tr>
+<tr><td>RF-15</td><td>Appliquer une signature/validation fiable des webhooks de paiement.</td><td>Must</td><td class="status todo">À renforcer</td></tr>
+<tr><td>RF-16</td><td>Permettre les sauvegardes automatiques et les restaurations contrôlées.</td><td>Must</td><td class="status todo">À formaliser</td></tr>
+</tbody>
+</table>
+
+<h2>7. Règles métier</h2>
+<ol>
+  <li>Un membre actif peut recevoir une cotisation en ligne; un membre suspendu, radié ou décédé est rejeté.</li>
+  <li>Le matricule est unique, lisible et généré par l’application.</li>
+  <li>Un membre ayant déjà une cotisation ou une prestation ne peut pas être supprimé définitivement.</li>
+  <li>Un mouvement de caisse lié à une cotisation/prestation a une relation unique afin d’éviter les doublons.</li>
+  <li>Une transaction payée transforme la transaction en cotisation une seule fois.</li>
+  <li>Le montant minimal d’un paiement en ligne est fixé à 500 FCFA.</li>
+  <li>Les montants CinetPay sont exprimés en XOF et les montants multiples de 5 sont attendus.</li>
+  <li>Une prestation peut être en attente, validée ou versée; le versement correspond à une sortie financière.</li>
+  <li>Les suppressions définitives doivent être confirmées par l’utilisateur.</li>
+</ol>
+
+<h2>8. Modèle de données principal</h2>
+<table>
+<thead><tr><th>Entité</th><th>Informations clés</th><th>Relations principales</th></tr></thead>
+<tbody>
+<tr><td>Utilisateur</td><td>Nom, identifiant, mot de passe haché, rôle, statut</td><td>Actions de journal, événements, mouvements</td></tr>
+<tr><td>Membre</td><td>Matricule, identité, sexe, téléphone, statut, adhésion</td><td>Ayants droit, cotisations, prestations</td></tr>
+<tr><td>Ayant droit</td><td>Nom, lien de parenté, date de naissance, téléphone</td><td>Appartient à un membre</td></tr>
+<tr><td>Cotisation</td><td>Référence, type, période, montant, mode, date</td><td>Membre, événement, caisse, transaction</td></tr>
+<tr><td>Prestation</td><td>Référence, motif, montant, statut, date, description</td><td>Membre, caisse</td></tr>
+<tr><td>Événement</td><td>Titre, catégorie, date, lieu, budget, statut</td><td>Créateur, participations, dépenses</td></tr>
+<tr><td>Mouvement caisse</td><td>Référence, sens, catégorie, montant, mode, pièce</td><td>Liens optionnels cotisation/prestation/dépense</td></tr>
+<tr><td>Transaction paiement</td><td>ID fournisseur, membre, montant, fournisseur, statut</td><td>Membre, événement, cotisation finale</td></tr>
+<tr><td>JournalAction</td><td>Utilisateur, module, action, détail, IP, date</td><td>Utilisateur optionnel</td></tr>
+</tbody>
+</table>
+
+<h2>9. Architecture technique</h2>
+<div class="grid">
+  <div class="card"><strong>Backend</strong><br>FastAPI, uvicorn, SQLAlchemy et Python.</div>
+  <div class="card"><strong>Interface</strong><br>Jinja2, HTML/CSS/JavaScript côté serveur.</div>
+  <div class="card"><strong>Base de données</strong><br>SQLite locale via <code>mutuelle.db</code>.</div>
+  <div class="card"><strong>Déploiement</strong><br>Serveur local uvicorn ou hébergement ASGI/WSGI via Passenger.</div>
+  <div class="card"><strong>Services externes</strong><br>CinetPay pour le paiement automatisé; Wave Business pour le lien marchand.</div>
+  <div class="card"><strong>Exports</strong><br>CSV pour les listes et reçus HTML/PDF pour les cotisations.</div>
+</div>
+
+<h2>10. Exigences non fonctionnelles</h2>
+<table>
+<thead><tr><th>Domaine</th><th>Exigence</th><th>Critère de validation</th></tr></thead>
+<tbody>
+<tr><td>Disponibilité</td><td>Fonctionnement continu pendant les heures d’ouverture</td><td>Redémarrage automatique sur l’hébergeur; sauvegarde restaurable</td></tr>
+<tr><td>Performance</td><td>Pages courantes affichées rapidement</td><td>Temps de réponse inférieur à 2 secondes pour 95 % des opérations locales</td></tr>
+<tr><td>Sécurité</td><td>Mots de passe hachés avec sel et PBKDF2-SHA256</td><td>Aucun mot de passe en clair dans la base ou les journaux</td></tr>
+<tr><td>Autorisation</td><td>Chaque module vérifie les rôles côté serveur</td><td>Tests positifs et négatifs pour les quatre rôles</td></tr>
+<tr><td>Confidentialité</td><td>Données personnelles accessibles aux utilisateurs autorisés</td><td>Exports protégés, partage restreint, accès journalisé</td></tr>
+<tr><td>Fiabilité</td><td>Un paiement payé ne doit pas être doublé</td><td>Rejeu du webhook ou du retour sans nouveau mouvement</td></tr>
+<tr><td>Compatibilité</td><td>Utilisation sur navigateur moderne et mobile</td><td>Chrome, Edge, Firefox et affichage responsive</td></tr>
+<tr><td>Maintenabilité</td><td>Configuration hors du code source sensible</td><td>Secrets via variables d’environnement ou stockage sécurisé</td></tr>
+</tbody>
+</table>
+
+<h2>11. Critères d’acceptation</h2>
+<ul>
+  <li>Un administrateur peut créer un compte, modifier son rôle et désactiver un autre compte.</li>
+  <li>Un utilisateur non habilité reçoit une réponse 403 ou est redirigé avec un message d’erreur.</li>
+  <li>Un membre nouvellement ajouté apparaît dans les recherches avec un matricule unique.</li>
+  <li>Une cotisation crée ou met à jour exactement un mouvement de caisse lié.</li>
+  <li>Le reçu d’une cotisation affiche membre, montant, date, période et référence.</li>
+  <li>Une prestation versée génère la sortie correspondante une seule fois.</li>
+  <li>Les exports contiennent uniquement les données correspondant aux filtres actifs.</li>
+  <li>Le tableau de bord, les totaux et les répartitions sont cohérents avec les données enregistrées.</li>
+  <li>Un webhook rejoué ne crée ni cotisation, ni mouvement en double.</li>
+  <li>Le compte initial de démonstration ne peut plus être utilisé avec son mot de passe initial en production.</li>
+</ul>
+
+<h2>12. Sécurité et conformité prioritaires</h2>
+<div class="note risk"><strong>Risque critique :</strong> remplacer les valeurs initiales, notamment le secret de session et tout compte administrateur créé par défaut. Un secret faible ou partagé permettrait la falsification de session.</div>
+<div class="note risk"><strong>Risque paiement :</strong> sécuriser les notifications CinetPay par validation de la signature disponible, restrictions réseau adaptées, vérification côté serveur et idempotence.</div>
+<div class="note warn"><strong>Protection des données :</strong> limiter les droits d’accès aux exports CSV, protéger les sauvegardes et définir une durée de conservation conforme aux règles de la mutuelle.</div>
+
+<h2>13. Sauvegarde et exploitation</h2>
+<ol>
+  <li>Effectuer une sauvegarde quotidienne du fichier <code>mutuelle.db</code>.</li>
+  <li>Tester au moins mensuellement la restauration sur un environnement isolé.</li>
+  <li>Archiver séparément les fichiers téléversés du dossier <code>static/uploads</code>.</li>
+  <li>Conserver les clés CinetPay, le secret de session et les identifiants hors du dépôt Git.</li>
+  <li>Surveiller les erreurs de passerelle, les échecs de webhook et l’espace disque.</li>
+</ol>
+
+<h2>14. Feuille de route proposée</h2>
+<table>
+<thead><tr><th>Phase</th><th>Livrables</th><th>Objectif</th></tr></thead>
+<tbody>
+<tr><td>Phase 1 — Durcissement</td><td>Secret, compte admin, HTTPS, sauvegardes, validation des données</td><td>Rendre l’installation sûre en production</td></tr>
+<tr><td>Phase 2 — Paiements</td><td>Webhooks vérifiés, contrôle de doublons, journal des transactions, rapprochement</td><td>Fiabiliser les encaissements</td></tr>
+<tr><td>Phase 3 — Qualité</td><td>Tests automatisés, migrations de base, scripts de sauvegarde/restauration</td><td>Éviter les régressions</td></tr>
+<tr><td>Phase 4 — Exploitation</td><td>Rapports comptables, notifications, tableau de bord personnalisé</td><td>Accélérer le pilotage</td></tr>
+</tbody>
+</table>
+
+<h2>15. Indicateurs de succès</h2>
+<ul>
+  <li>Taux d’échec des paiements compris et traceable inférieur à 1 % hors refus du fournisseur.</li>
+  <li>100 % des cotisations payées transformées en reçu et mouvement de caisse unique.</li>
+  <li>Réduction du temps de recherche d’un dossier membre d’au moins 50 %.</li>
+  <li>100 % des actions sensibles visibles dans le journal d’audit.</li>
+  <li>Restaurations testées sans perte de données cohérentes.</li>
+</ul>
+
+<div class="footer">PDR MutuellePro — document produit basé sur l’analyse du code source et du manuel existant. Ce document décrit l’état actuel et les exigences prioritaires pour une mise en production sûre.</div>
+</main>
+</body>
+</html>
